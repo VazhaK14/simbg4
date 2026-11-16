@@ -1,0 +1,12 @@
+package apap.ti._6.simbg_2406495911_be.services;
+
+import apap.ti._6.simbg_2406495911_be.models.Dapur;
+import apap.ti._6.simbg_2406495911_be.enums.Status;
+
+import java.util.List;
+
+public interface DapurService {
+    public List<Dapur> findAll(Status status);
+
+    public Dapur findById(String id);
+}

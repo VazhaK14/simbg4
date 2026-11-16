@@ -1,0 +1,58 @@
+services:
+  simbg-apap-db:
+    image: postgres:18.6-alpine3.24
+    container_name: simbg-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: $POSTGRES_DB
+      POSTGRES_USER: $POSTGRES_USER
+      POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+    ports:
+      - "15432:5432"
+    volumes:
+      - simbg-apap-db:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $POSTGRES_USER -d $POSTGRES_DB"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - simbg-network
+
+  simbg-apap-prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "19090:9090"
+    restart: "unless-stopped"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+      - simbg-apap-prometheus:/prometheus
+    networks:
+      - simbg-network
+
+  simbg-apap-grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "13000:3000"
+    restart: "unless-stopped"
+    depends_on:
+      - simbg-apap-prometheus
+    volumes:
+      - simbg-apap-grafana:/var/lib/grafana
+    networks:
+      - simbg-network
+
+networks:
+  simbg-network:
+    name: simbg-network
+    driver: bridge
+
+volumes:
+  simbg-apap-db:
+    driver: local
+  simbg-apap-prometheus:
+    driver: local
+  simbg-apap-grafana:
+    driver: local

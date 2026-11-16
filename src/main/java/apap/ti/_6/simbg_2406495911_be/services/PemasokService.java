@@ -1,0 +1,23 @@
+package apap.ti._6.simbg_2406495911_be.services;
+
+import apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.CreatePemasokRequest;
+import apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.UpdatePemasokRequest;
+import apap.ti._6.simbg_2406495911_be.dto.responses.pemasok.PemasokDetailResponse;
+import apap.ti._6.simbg_2406495911_be.enums.Status;
+import apap.ti._6.simbg_2406495911_be.models.Pemasok;
+
+import java.util.List;
+
+public interface PemasokService {
+    public List<Pemasok> findAll(String search, Status status);
+
+    public Pemasok findById(String id);
+
+    public PemasokDetailResponse getDetail(String id);
+
+    public Pemasok addPemasok(CreatePemasokRequest request);
+
+    public void updatePemasok(UpdatePemasokRequest request, String id);
+
+    public void deactivatePemasok(String id);
+}

@@ -1,0 +1,24 @@
+package apap.ti._6.simbg_2406495911_be.services;
+
+import apap.ti._6.simbg_2406495911_be.dto.requests.batchpersediaan.KeluarkanPersediaanRequest;
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.MasaSimpanResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanDetailResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanSummaryResponse;
+import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
+
+import java.util.List;
+
+public interface BatchPersediaanService {
+    public List<PersediaanSummaryResponse> findAll(
+            String dapurId, String kategori, String kondisi);
+
+    public PersediaanDetailResponse findDetail(String dapurId, String bahanId);
+
+    public BatchPersediaan findById(String id);
+
+    public List<MasaSimpanResponse> findAllPersediaanByMasaSimpan();
+
+    public BatchPersediaan findExpiredBatchById(String id);
+
+    public void keluarkanStokKadaluarsa(String id, KeluarkanPersediaanRequest request);
+}

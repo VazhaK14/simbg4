@@ -1,0 +1,455 @@
+Nama: Vazha Khayri
+
+Kelas: APAP A
+
+NPM: 2406495911
+
+# SIMBG 4 Backend
+
+Backend modul pengadaan dan persediaan bahan baku untuk **Sistem Informasi Makan Bergizi Gratis (SIMBG)**.
+
+## 1. Penjelasan Singkat Project
+
+Project ini menyediakan REST API untuk siklus pengadaan bahan baku pada dapur SPPG, mulai dari pengelolaan pemasok, pembuatan pesanan pembelian, penerimaan barang, pembentukan batch persediaan, sampai pencatatan mutasi stok dan pemantauan masa simpan.
+
+Alur bisnis utamanya adalah:
+
+1. Dapur membuat pesanan pembelian kepada pemasok.
+2. Barang diterima secara penuh atau bertahap berdasarkan detail pesanan.
+3. Setiap bahan yang diterima menghasilkan batch persediaan dan mutasi stok masuk.
+4. Stok dapat disesuaikan melalui mutasi masuk atau keluar yang tercatat sebagai audit trail.
+5. Batch diprioritaskan berdasarkan tanggal kedaluwarsa menggunakan prinsip FEFO (_First Expired, First Out_).
+
+Teknologi utama yang digunakan:
+
+- Java 25
+- Spring Boot 4.1.1
+- Spring Web MVC
+- Spring Data JPA dan Hibernate
+- PostgreSQL 18 untuk runtime lokal
+- H2 dalam mode kompatibilitas PostgreSQL untuk pengujian
+- Jakarta Validation
+- Lombok
+- Gradle Wrapper 9.7.1
+- Docker Compose
+
+### Arsitektur
+
+Diagram berikut menggunakan **C4 Model Level 3 (Component Diagram)**. Batas diagram adalah
+container `SIMBG Backend`; setiap komponen modul merangkum controller, service, repository,
+model, serta DTO yang menangani satu domain.
+
+![C4 Level 3](./images/C4%20SIMBG.drawio.png)
+
+Alur internal yang berlaku pada setiap modul adalah `Controller → DTO/Validation → Service →
+Repository → PostgreSQL`. Hubungan antarkomponen pada diagram menunjukkan kolaborasi bisnis di
+atas alur tersebut, bukan akses HTTP internal.
+
+Pembagian tanggung jawab tiap lapisan di dalam komponen:
+
+- **Controller** menerima HTTP request dan membentuk response standar.
+- **DTO** memisahkan kontrak API dari entity persistence serta menjalankan validasi dasar.
+- **Service** menangani transaksi dan aturan bisnis, seperti partial receiving, perubahan status pesanan, FEFO, serta audit trail mutasi.
+- **Repository** menjadi lapisan akses data melalui Spring Data JPA.
+- **Model** merepresentasikan entity dan relasi database.
+- **Global exception handler** mengubah exception menjadi response API yang konsisten.
+
+## 2. Struktur Repository
+
+```text
+.
+├── .env.example                 # Contoh variabel environment lokal
+├── build.gradle                 # Plugin, dependency, dan konfigurasi build
+├── docker-compose.yaml          # PostgreSQL lokal
+├── gradle/
+│   └── wrapper/                 # Gradle Wrapper 9.7.1
+├── gradlew                      # Gradle Wrapper untuk Linux/macOS
+├── gradlew.bat                  # Gradle Wrapper untuk Windows
+├── settings.gradle              # Nama project Gradle
+└── src/
+    ├── main/
+    │   ├── java/apap/ti/_6/simbg_2406495911_be/
+    │   │   ├── Simbg2406495911BeApplication.java
+    │   │   ├── config/          # Konfigurasi aplikasi, termasuk CORS
+    │   │   ├── controllers/     # REST API controller
+    │   │   ├── dto/
+    │   │   │   ├── requests/   # Payload request dan validasinya
+    │   │   │   └── responses/  # Kontrak response API
+    │   │   ├── enums/           # Status dan jenis nilai domain
+    │   │   ├── exceptions/      # Exception domain dan global handler
+    │   │   ├── models/          # Entity JPA
+    │   │   ├── repositories/    # Spring Data JPA repository
+    │   │   ├── services/        # Service interface dan implementasi bisnis
+    │   │   └── utils/           # Seeder, generator ID, dan utilitas masa simpan
+    │   └── resources/
+    │       └── application.yaml # Konfigurasi datasource, JPA, seed, dan CORS
+    └── test/
+        ├── java/apap/ti/_6/simbg_2406495911_be/
+        │   ├── Simbg2406495911BeApplicationTests.java
+        │   └── SimbgBusinessFlowTests.java
+        └── resources/
+            └── application-test.yaml
+```
+
+Domain utama di dalam project:
+
+- `Dapur` dan `BahanBaku` sebagai data referensi.
+- `Pemasok` sebagai sumber pengadaan bahan.
+- `PesananPembelian` dan `DetailPesananPembelian` sebagai dokumen pemesanan.
+- `PenerimaanBarang` dan `DetailPenerimaanBarang` sebagai realisasi penerimaan.
+- `BatchPersediaan` sebagai stok per batch, dapur, dan bahan.
+- `MutasiStok` sebagai audit trail setiap perubahan stok.
+
+## 3. Cara Menjalankan Repository
+
+### 3.1 Prasyarat
+
+Pastikan perangkat memiliki:
+
+- JDK 25, dibuktikan dengan `java --version`.
+- Docker Engine atau Docker Desktop dengan Docker Compose.
+- Git.
+
+Gradle tidak perlu dipasang secara global karena repository menyediakan Gradle Wrapper.
+
+### 3.2 Menyiapkan environment
+
+Masuk ke direktori backend dan salin contoh environment:
+
+```bash
+cd simbg-2406495911-be
+cp .env.example .env
+```
+
+Isi `.env` dengan konfigurasi database dari `docker-compose.yaml`:
+
+```properties
+DB_URL=jdbc:postgresql://localhost:15432/simbg
+DB_USERNAME=simbg
+DB_PASSWORD=simbg
+CORS_ALLOWED_ORIGINS=http://localhost:5173
+```
+
+Keterangan variabel:
+
+| Variabel               | Wajib | Nilai default                             | Keterangan                                                                |
+| ---------------------- | ----: | ----------------------------------------- | ------------------------------------------------------------------------- |
+| `DB_URL`               | Tidak | `jdbc:postgresql://localhost:15432/simbg` | JDBC URL PostgreSQL                                                       |
+| `DB_USERNAME`          | Tidak | `simbg`                                   | Username database                                                         |
+| `DB_PASSWORD`          | Tidak | `simbg`                                   | Password database                                                         |
+| `CORS_ALLOWED_ORIGINS` | Tidak | `http://localhost:5173`                   | Origin frontend yang diizinkan; pisahkan dengan koma jika lebih dari satu |
+| `SERVER_PORT`          | Tidak | `8080`                                    | Port HTTP backend                                                         |
+
+> Jangan commit file `.env` yang berisi credential pribadi.
+
+Jika menggunakan PostgreSQL lain, ubah ketiga variabel `DB_*` agar sesuai. Database tujuan harus sudah dibuat dan dapat diakses oleh user tersebut.
+
+### 3.3 Menjalankan PostgreSQL
+
+Jalankan service PostgreSQL yang disediakan:
+
+```bash
+docker compose up -d
+```
+
+Periksa status container dan health check:
+
+```bash
+docker compose ps
+```
+
+Container membuka PostgreSQL pada `localhost:15432` dan menyimpan data dalam volume `simbg-postgres-data` agar data tidak hilang ketika container dihentikan.
+
+### 3.4 Menjalankan test
+
+Linux/macOS:
+
+```bash
+chmod +x gradlew
+./gradlew clean test
+```
+
+Windows:
+
+```powershell
+.\gradlew.bat clean test
+```
+
+Test menggunakan database H2 in-memory dengan mode kompatibilitas PostgreSQL, menonaktifkan seeder, dan tidak mengubah database lokal.
+
+### 3.5 Menjalankan aplikasi
+
+Linux/macOS:
+
+```bash
+./gradlew bootRun
+```
+
+Windows:
+
+```powershell
+.\gradlew.bat bootRun
+```
+
+Backend tersedia pada `http://localhost:8080`. Pada startup pertama, Hibernate membuat atau memperbarui schema karena `ddl-auto` bernilai `update`. `DataSeeder` mengisi data contoh hanya jika tabel utama masih kosong.
+
+Verifikasi aplikasi:
+
+```bash
+curl http://localhost:8080/actuator/health
+curl http://localhost:8080/
+```
+
+Response health check yang berhasil akan memiliki status `UP`.
+
+Untuk menghentikan database:
+
+```bash
+docker compose down
+```
+
+Gunakan `docker compose down -v` hanya jika ingin menghapus seluruh data PostgreSQL lokal beserta volumenya.
+
+## 4. Dokumentasi API
+
+Base URL lokal:
+
+```text
+http://localhost:8080
+```
+
+Postman collection tersedia di `docs/SIMBG 4 API Documentation.postman_collection.json` pada workspace project. Atur collection variable `BASE_URL` menjadi base URL di atas.
+
+### 4.1 Format response
+
+Response sukses menggunakan envelope berikut:
+
+```json
+{
+  "status": 200,
+  "message": "Success",
+  "timestamp": "2026-10-23T10:30:00+07:00",
+  "data": []
+}
+```
+
+`data` selalu berbentuk array. Endpoint detail dan create mengembalikan satu object di dalam array, sedangkan endpoint update, close, cancel, atau deactivate dapat tidak mengembalikan data.
+
+Response error menggunakan bentuk berikut:
+
+```json
+{
+  "status": 400,
+  "message": "Pesan kesalahan"
+}
+```
+
+Status yang umum digunakan:
+
+- `200 OK` untuk read dan mutation yang berhasil.
+- `201 Created` untuk create.
+- `400 Bad Request` untuk format atau validasi request yang salah.
+- `404 Not Found` untuk resource yang tidak ditemukan.
+- `409 Conflict` untuk operasi yang tidak sesuai state resource.
+- `422 Unprocessable Content` untuk aturan bisnis penerimaan yang tidak terpenuhi.
+
+### 4.2 Beranda dan health check
+
+| Method | Endpoint           | Keterangan                                                                                                                                                                                           |
+| ------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/`                | Ringkasan beranda: pemasok aktif, pesanan berjalan, penerimaan hari ini, batch mendekati kedaluwarsa, dan batch kedaluwarsa. Endpoint ini adalah tambahan yang belum tercantum pada collection awal. |
+| `GET`  | `/actuator/health` | Memeriksa status kesehatan aplikasi.                                                                                                                                                                 |
+
+### 4.3 Dapur dan bahan baku
+
+| Method | Endpoint | Query opsional              | Keterangan                             |
+| ------ | -------- | --------------------------- | -------------------------------------- |
+| `GET`  | `/dapur` | `status=AKTIF\|TIDAK_AKTIF` | Menampilkan data referensi dapur.      |
+| `GET`  | `/bahan` | `status=AKTIF\|TIDAK_AKTIF` | Menampilkan data referensi bahan baku. |
+
+Contoh penggunaan filter:
+
+```text
+GET /dapur?status=AKTIF
+GET /bahan?status=AKTIF
+```
+
+### 4.4 Pemasok
+
+| Method   | Endpoint                   | Keterangan                                                                                          |
+| -------- | -------------------------- | --------------------------------------------------------------------------------------------------- |
+| `GET`    | `/pemasok`                 | Daftar pemasok, diurutkan berdasarkan ID. Mendukung query `search` dan `status=AKTIF\|TIDAK_AKTIF`. |
+| `GET`    | `/pemasok/{id}`            | Detail pemasok beserta histori pesanannya.                                                          |
+| `POST`   | `/pemasok/create`          | Membuat pemasok aktif baru.                                                                         |
+| `PUT`    | `/pemasok/{id}/update`     | Mengubah data pemasok.                                                                              |
+| `DELETE` | `/pemasok/{id}/deactivate` | Menonaktifkan pemasok tanpa menghapus histori.                                                      |
+
+Contoh penggunaan filter daftar pemasok:
+
+```text
+GET /pemasok?search=sejahtera&status=AKTIF
+```
+
+Payload create dan update pemasok:
+
+```json
+{
+  "nama": "Koperasi Ajeng",
+  "telepon": "022-7200-1001",
+  "alamat": "Jl. Merdeka No. 20, Bandung",
+  "email": "ajeng@example.com"
+}
+```
+
+`nama`, `telepon`, dan `alamat` wajib diisi. `email` bersifat opsional, tetapi harus memiliki format email yang valid jika diisi.
+
+### 4.5 Pesanan pembelian
+
+| Method   | Endpoint                       | Keterangan                                                                                                                |
+| -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `GET`    | `/pesanan`                     | Daftar pesanan terbaru. Mendukung query `search`, `status`, `dapurId`, `pemasokId`, `tanggalMulai`, dan `tanggalSelesai`. |
+| `GET`    | `/pesanan/{id}`                | Detail pesanan, detail bahan, dan histori penerimaan.                                                                     |
+| `GET`    | `/pesanan/pemasok/{pemasokId}` | Histori pesanan milik satu pemasok.                                                                                       |
+| `POST`   | `/pesanan/create`              | Membuat pesanan pembelian.                                                                                                |
+| `PUT`    | `/pesanan/{id}/update`         | Mengubah pesanan yang masih dapat diedit.                                                                                 |
+| `PUT`    | `/pesanan/{id}/close`          | Menutup pesanan berstatus `SEBAGIAN_DITERIMA`.                                                                            |
+| `DELETE` | `/pesanan/{id}/cancel`         | Membatalkan pesanan yang belum memiliki penerimaan.                                                                       |
+
+Nilai status pesanan: `DIPESAN`, `SEBAGIAN_DITERIMA`, `SELESAI`, `DITUTUP`, atau `DIBATALKAN`. Query tanggal menggunakan format `YYYY-MM-DD`.
+
+Contoh penggunaan filter daftar pesanan:
+
+```text
+GET /pesanan?status=DIPESAN&dapurId=DPR0001&pemasokId=SUP0001&tanggalMulai=2026-10-01&tanggalSelesai=2026-10-31
+```
+
+Payload create:
+
+```json
+{
+  "dapurId": "DPR0001",
+  "pemasokId": "SUP0001",
+  "tanggalPesanan": "2026-10-22",
+  "estimasiTiba": "2026-10-25",
+  "catatan": "Pembelian bahan baku untuk kebutuhan dapur",
+  "createDetailPesananRequest": [
+    {
+      "bahanBakuId": "BAH0001",
+      "jumlahDipesan": 50,
+      "hargaSatuan": 15000
+    }
+  ]
+}
+```
+
+Payload update hanya menerima pemasok, estimasi tiba, catatan, dan detail pesanan:
+
+```json
+{
+  "pemasokId": "SUP0001",
+  "estimasiTiba": "2026-10-28",
+  "catatan": "Perubahan estimasi dan jumlah pesanan",
+  "createDetailPesananRequest": [
+    {
+      "bahanBakuId": "BAH0001",
+      "jumlahDipesan": 60,
+      "hargaSatuan": 15000
+    }
+  ]
+}
+```
+
+### 4.6 Penerimaan barang
+
+| Method | Endpoint                          | Keterangan                                                                                               |
+| ------ | --------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/penerimaan`                     | Daftar penerimaan terbaru. Mendukung query `pemasokId`, `dapurId`, `tanggalMulai`, dan `tanggalSelesai`. |
+| `GET`  | `/penerimaan/{id}`                | Detail dokumen dan seluruh detail bahan yang diterima atau ditolak.                                      |
+| `GET`  | `/penerimaan/pesanan/{pesananId}` | Riwayat penerimaan untuk satu pesanan.                                                                   |
+| `POST` | `/penerimaan/create`              | Mencatat penerimaan penuh atau parsial.                                                                  |
+
+Contoh penggunaan filter daftar penerimaan:
+
+```text
+GET /penerimaan?pemasokId=SUP0001&dapurId=DPR0001&tanggalMulai=2026-10-01&tanggalSelesai=2026-10-31
+```
+
+Payload pencatatan penerimaan:
+
+```json
+{
+  "pesananId": "PO0001",
+  "tanggalPenerimaan": "2026-10-23T14:30:00",
+  "nomorDokumen": "SJ-2026-100",
+  "catatan": "Barang diterima dalam kondisi baik",
+  "detailPenerimaan": [
+    {
+      "detailPesananId": "DPO0001",
+      "jumlahDiterima": 10,
+      "jumlahDitolak": 0,
+      "alasanPenolakan": null,
+      "kodeBatch": "LOT-2026-100",
+      "tanggalKadaluarsa": "2027-10-21"
+    }
+  ]
+}
+```
+
+Aturan penting:
+
+- Pesanan harus berstatus `DIPESAN` atau `SEBAGIAN_DITERIMA`.
+- Minimal satu detail memiliki jumlah diterima atau ditolak lebih dari nol.
+- Jumlah diterima tidak boleh melebihi sisa jumlah pesanan.
+- `kodeBatch` dan `tanggalKadaluarsa` wajib ketika `jumlahDiterima > 0`.
+- `alasanPenolakan` wajib ketika `jumlahDitolak > 0`.
+
+> Collection awal memiliki request bernama **Get All Penerimaan By Pemasok Id** yang menggunakan URL sama dengan endpoint berdasarkan pesanan. Backend tidak memiliki endpoint penerimaan khusus berdasarkan pemasok; gunakan query `pemasokId` pada `GET /penerimaan`.
+
+### 4.7 Persediaan dan masa simpan
+
+| Method | Endpoint                              | Keterangan                                                                                                                                          |
+| ------ | ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/persediaan`                         | Ringkasan stok per kombinasi dapur dan bahan. Mendukung query `dapurId`, `kategori`, dan `kondisi=AMAN\|STOK_RENDAH`.                               |
+| `GET`  | `/persediaan/{dapurId}/{bahanId}`     | Detail batch dan histori mutasi untuk satu kombinasi dapur-bahan.                                                                                   |
+| `GET`  | `/persediaan/masa-simpan`             | Batch aktif berdasarkan prioritas: Kedaluwarsa, Mendekati Kedaluwarsa, lalu Aman; setiap status diurutkan berdasarkan tanggal kedaluwarsa terdekat. |
+| `GET`  | `/persediaan/batch/{batchId}/expired` | Mengambil batch kedaluwarsa yang masih mempunyai stok.                                                                                              |
+| `PUT`  | `/persediaan/batch/{batchId}/expired` | Mengeluarkan stok kedaluwarsa dan membuat mutasi keluar.                                                                                            |
+
+Contoh penggunaan filter daftar persediaan:
+
+```text
+GET /persediaan?dapurId=DPR0001&kategori=Karbohidrat&kondisi=STOK_RENDAH
+```
+
+Payload pengeluaran stok kedaluwarsa:
+
+```json
+{
+  "jumlahKeluar": 1,
+  "keterangan": "Stok kedaluwarsa dimusnahkan"
+}
+```
+
+`jumlahKeluar` harus lebih dari nol dan tidak boleh melebihi stok tersedia. Batch habis tidak muncul pada prioritas masa simpan, tetapi tetap tersimpan dalam histori.
+
+### 4.8 Mutasi stok
+
+| Method | Endpoint             | Keterangan                                      |
+| ------ | -------------------- | ----------------------------------------------- |
+| `GET`  | `/mutasi`            | Seluruh mutasi, diurutkan dari tanggal terbaru. |
+| `POST` | `/mutasi/adjustment` | Membuat penyesuaian stok masuk atau keluar.     |
+
+Payload penyesuaian:
+
+```json
+{
+  "dapurId": "DPR0001",
+  "bahanId": "BAH0001",
+  "batchId": "BAT0001",
+  "jenisPenyesuaian": "MASUK",
+  "jumlah": 10,
+  "keterangan": "Penyesuaian berdasarkan hasil stock opname"
+}
+```
+
+`jenisPenyesuaian` menerima `MASUK` atau `KELUAR`. Jumlah harus lebih dari nol, batch harus sesuai dengan dapur dan bahan, dan mutasi keluar tidak boleh menyebabkan stok negatif. Histori mutasi tidak diubah atau dihapus; koreksi dibuat melalui mutasi baru.

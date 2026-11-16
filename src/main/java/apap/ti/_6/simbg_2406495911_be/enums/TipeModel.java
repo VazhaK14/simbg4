@@ -1,0 +1,13 @@
+package apap.ti._6.simbg_2406495911_be.enums;
+
+public enum TipeModel {
+    DAPUR,
+    BAHAN_BAKU,
+    PEMASOK,
+    PESANAN_PEMBELIAN,
+    DETAIL_PESANAN_PEMBELIAN,
+    PENERIMAAN_BARANG,
+    DETAIL_PENERIMAAN_BARANG,
+    BATCH_PERSEDIAAN,
+    MUTASI_STOK,
+}
