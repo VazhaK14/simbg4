@@ -75,8 +75,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                 .filter(pesanan -> dapurId == null || pesanan.getDapur().getId().equals(dapurId))
                 .filter(
                         pesanan ->
-                                pemasokId == null
-                                        || pesanan.getPemasok().getId().equals(pemasokId))
+                                pemasokId == null || pesanan.getPemasok().getId().equals(pemasokId))
                 .filter(
                         pesanan ->
                                 tanggalMulai == null
@@ -127,8 +126,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                         .toList();
         List<PenerimaanBarangResponse> penerimaanResponses =
                 penerimaanBarangRepository.findAllByPesananId(id).stream()
-                        .sorted(
-                                Comparator.comparing(PenerimaanBarang::getTanggalTerima).reversed())
+                        .sorted(Comparator.comparing(PenerimaanBarang::getTanggalTerima).reversed())
                         .map(this::toPenerimaanResponse)
                         .toList();
 
@@ -151,12 +149,10 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         boolean hasReceived = details.stream().anyMatch(detail -> getJumlahDiterima(detail) > 0);
         boolean hasRemaining =
                 details.stream()
-                        .anyMatch(
-                                detail ->
-                                        getJumlahDiterima(detail) < detail.getJumlahDipesan());
+                        .anyMatch(detail -> getJumlahDiterima(detail) < detail.getJumlahDipesan());
         if (!hasReceived || !hasRemaining) {
             throw new InvalidPesananStateException(
-                    "Pesanan harus memiliki barang diterima dan masih memiliki sisa pesanan!");
+                    "Pesanan harus memiliki barang diterima dan masih memiliki sisa " + "pesanan!");
         }
 
         pesanan.setStatus(StatusPesanan.DITUTUP);
@@ -167,7 +163,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         validateDetails(request.getCreateDetailPesananRequest());
         if (request.getEstimasiTiba().isBefore(request.getTanggalPesanan())) {
             throw new InvalidPesananStateException(
-                    "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal pesanan!");
+                    "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal " + "pesanan!");
         }
 
         Pemasok pemasok = getActivePemasok(request.getPemasokId());
@@ -176,7 +172,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
             throw new InvalidPesananStateException("Dapur harus berstatus aktif!");
         }
 
-        double totalPesanan = calculateTotal(request.getCreateDetailPesananRequest());
+        long totalPesanan = calculateTotal(request.getCreateDetailPesananRequest());
         String lastId =
                 pesananPembelianRepository
                         .findTopByOrderByIdDesc()
@@ -208,7 +204,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         }
         if (request.getEstimasiTiba().isBefore(pesanan.getTanggalPesan())) {
             throw new InvalidPesananStateException(
-                    "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal pesanan!");
+                    "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal " + "pesanan!");
         }
 
         validateDetails(request.getCreateDetailPesananRequest());
@@ -231,7 +227,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         }
         if (!penerimaanBarangRepository.findAllByPesananId(id).isEmpty()) {
             throw new InvalidPesananStateException(
-                    "Pesanan yang sudah mendapat penerimaan barang tidak dapat dibatalkan!");
+                    "Pesanan yang sudah mendapat penerimaan barang tidak dapat " + "dibatalkan!");
         }
         pesanan.setStatus(StatusPesanan.DIBATALKAN);
     }
@@ -252,8 +248,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
 
     private void validateDetails(List<CreateDetailPesananRequest> details) {
         if (details == null || details.isEmpty()) {
-            throw new InvalidPesananStateException(
-                    "Minimal terdapat satu DetailPesananPembelian!");
+            throw new InvalidPesananStateException("Minimal terdapat satu DetailPesananPembelian!");
         }
         List<String> bahanIds =
                 details.stream().map(CreateDetailPesananRequest::getBahanBakuId).toList();
@@ -295,9 +290,9 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         }
     }
 
-    private double calculateTotal(List<CreateDetailPesananRequest> details) {
+    private long calculateTotal(List<CreateDetailPesananRequest> details) {
         return details.stream()
-                .mapToDouble(detail -> detail.getJumlahDipesan() * detail.getHargaSatuan())
+                .mapToLong(detail -> detail.getJumlahDipesan() * detail.getHargaSatuan())
                 .sum();
     }
 

@@ -19,9 +19,9 @@ public class CreateDetailPesananRequest {
 
     @Positive(message = "Jumlah dipesan harus lebih dari 0")
     @Default
-    private double jumlahDipesan = 0;
+    private long jumlahDipesan = 0;
 
     @Positive(message = "Harga satuan harus lebih dari 0")
     @Default
-    private double hargaSatuan = 0;
+    private long hargaSatuan = 0;
 }

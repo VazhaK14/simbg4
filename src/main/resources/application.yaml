@@ -7,8 +7,8 @@ spring:
 
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:15432/simbg4}
-    username: ${DB_USERNAME:simbg}
-    password: ${DB_PASSWORD:simbg}
+    username: ${DB_USERNAME:simbg4}
+    password: ${DB_PASSWORD:simbg4}
     driver-class-name: org.postgresql.Driver
 
   jpa:
@@ -18,6 +18,10 @@ spring:
     properties:
       hibernate:
         format_sql: true
+
+server:
+  servlet:
+    context-path: /api
 
 app:
   seed:

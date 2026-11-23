@@ -21,7 +21,7 @@ public class PesananPembelianResponse {
     private DapurResponse dapur;
     private LocalDate tanggalPesan;
     private LocalDate estimasiTiba;
-    private double totalPesanan;
+    private long totalPesanan;
     private StatusPesanan status;
     private String catatan;
 }
