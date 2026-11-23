@@ -1,5 +1,15 @@
 package apap.ti._6.simbg_2406495911_be;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
 import apap.ti._6.simbg_2406495911_be.dto.requests.batchpersediaan.KeluarkanPersediaanRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.mutasistok.CreatePenyesuaianStokRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.penerimaanbarang.CatatDetailPenerimaanRequest;
@@ -41,24 +51,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
 
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -95,8 +95,8 @@ class SimbgBusinessFlowTests {
                                 .build());
         pemasok =
                 pemasokService.addPemasok(
-                        apap.ti._6.simbg_2406495911_be.dto.requests.pemasok
-                                .CreatePemasokRequest.builder()
+                        apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.CreatePemasokRequest
+                                .builder()
                                 .nama("Pemasok Test")
                                 .alamat("Depok")
                                 .telepon("08123456789")
@@ -111,7 +111,8 @@ class SimbgBusinessFlowTests {
         PesananPembelian pesanan = createPesanan(10, 10);
         assertEquals(StatusPesanan.DIPESAN, pesanan.getStatus());
         assertEquals(350_000, pesanan.getTotalPesanan());
-        assertEquals(2, detailPesananPembelianRepository.findAllByPesananId(pesanan.getId()).size());
+        assertEquals(
+                2, detailPesananPembelianRepository.findAllByPesananId(pesanan.getId()).size());
 
         CreatePesananRequest duplicateRequest =
                 basePesananRequest(
@@ -177,7 +178,9 @@ class SimbgBusinessFlowTests {
         assertEquals(3, batchPersediaanRepository.count());
         assertEquals(3, mutasiStokRepository.count());
         assertTrue(
-                pesananPembelianService.getDetailPesanan(pesanan.getId()).getDetailPesanan()
+                pesananPembelianService
+                        .getDetailPesanan(pesanan.getId())
+                        .getDetailPesanan()
                         .stream()
                         .allMatch(detail -> detail.getSisaJumlah() == 0));
     }
@@ -186,10 +189,7 @@ class SimbgBusinessFlowTests {
     void rejectedOnlyReceivingDoesNotCreateStock() {
         PesananPembelian pesanan = createPesanan(10, 10);
         DetailPesananPembelian detail = getDetails(pesanan).getFirst();
-        receive(
-                pesanan,
-                LocalDateTime.now().minusMinutes(1),
-                List.of(rejected(detail, 3)));
+        receive(pesanan, LocalDateTime.now().minusMinutes(1), List.of(rejected(detail, 3)));
 
         assertEquals(StatusPesanan.DIPESAN, pesanan.getStatus());
         assertEquals(0, batchPersediaanRepository.count());
@@ -206,27 +206,21 @@ class SimbgBusinessFlowTests {
                         receive(
                                 pesanan,
                                 LocalDateTime.now().minusMinutes(1),
-                                List.of(
-                                        received(
-                                                detail, 11, LocalDate.now().plusDays(2)))));
+                                List.of(received(detail, 11, LocalDate.now().plusDays(2)))));
         assertThrows(
                 UnprocessablePenerimaanRequestException.class,
                 () ->
                         receive(
                                 pesanan,
                                 LocalDateTime.now().minusMinutes(1),
-                                List.of(
-                                        received(
-                                                detail, 1, LocalDate.now().minusDays(1)))));
+                                List.of(received(detail, 1, LocalDate.now().minusDays(1)))));
         assertThrows(
                 UnprocessablePenerimaanRequestException.class,
                 () ->
                         receive(
                                 pesanan,
                                 LocalDateTime.now().plusDays(1),
-                                List.of(
-                                        received(
-                                                detail, 1, LocalDate.now().plusDays(2)))));
+                                List.of(received(detail, 1, LocalDate.now().plusDays(2)))));
     }
 
     @Test
@@ -292,11 +286,7 @@ class SimbgBusinessFlowTests {
         receive(
                 pesanan,
                 LocalDateTime.now().minusMinutes(1),
-                List.of(
-                        received(
-                                getDetails(pesanan).getFirst(),
-                                5,
-                                LocalDate.now().plusDays(10))));
+                List.of(received(getDetails(pesanan).getFirst(), 5, LocalDate.now().plusDays(10))));
         pesananPembelianService.closePesanan(pesanan.getId());
         assertEquals(StatusPesanan.DITUTUP, pesanan.getStatus());
     }
@@ -316,9 +306,7 @@ class SimbgBusinessFlowTests {
         assertEquals(
                 StatusMasaSimpan.HABIS,
                 MasaSimpanUtil.determineStatus(0, today.plusDays(10), today));
-        assertEquals(
-                StatusMasaSimpan.KADALUWARSA,
-                MasaSimpanUtil.determineStatus(1, today, today));
+        assertEquals(StatusMasaSimpan.KADALUWARSA, MasaSimpanUtil.determineStatus(1, today, today));
         assertEquals(
                 StatusMasaSimpan.MENDEKATI_KADALUWARSA,
                 MasaSimpanUtil.determineStatus(1, today.plusDays(1), today));
@@ -326,15 +314,13 @@ class SimbgBusinessFlowTests {
                 StatusMasaSimpan.MENDEKATI_KADALUWARSA,
                 MasaSimpanUtil.determineStatus(1, today.plusDays(7), today));
         assertEquals(
-                StatusMasaSimpan.AMAN,
-                MasaSimpanUtil.determineStatus(1, today.plusDays(8), today));
+                StatusMasaSimpan.AMAN, MasaSimpanUtil.determineStatus(1, today.plusDays(8), today));
     }
 
     @Test
     void createEndpointReturnsActualCreatedStatus() throws Exception {
         var request =
-                apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.CreatePemasokRequest
-                        .builder()
+                apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.CreatePemasokRequest.builder()
                         .nama("Pemasok HTTP")
                         .alamat("Jakarta")
                         .telepon("081111111")
@@ -363,10 +349,7 @@ class SimbgBusinessFlowTests {
                   ]
                 }
                 """;
-        mockMvc.perform(
-                        post("/pesanan/create")
-                                .contentType("application/json")
-                                .content(request))
+        mockMvc.perform(post("/pesanan/create").contentType("application/json").content(request))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }
@@ -376,7 +359,9 @@ class SimbgBusinessFlowTests {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
-                .andExpect(jsonPath("$.timestamp").value(org.hamcrest.Matchers.containsString("+07:00")))
+                .andExpect(
+                        jsonPath("$.timestamp")
+                                .value(org.hamcrest.Matchers.containsString("+07:00")))
                 .andExpect(jsonPath("$.data[0].jumlahPemasokAktif").isNumber())
                 .andExpect(jsonPath("$.data[0].jumlahPesananBerjalan").isNumber())
                 .andExpect(jsonPath("$.data[0].jumlahPenerimaanHariIni").isNumber())
@@ -415,8 +400,7 @@ class SimbgBusinessFlowTests {
                 .build();
     }
 
-    private CreateDetailPesananRequest detail(
-            String bahanId, double jumlah, double hargaSatuan) {
+    private CreateDetailPesananRequest detail(String bahanId, double jumlah, double hargaSatuan) {
         return CreateDetailPesananRequest.builder()
                 .bahanBakuId(bahanId)
                 .jumlahDipesan(jumlah)
@@ -453,8 +437,7 @@ class SimbgBusinessFlowTests {
                 .build();
     }
 
-    private CatatDetailPenerimaanRequest rejected(
-            DetailPesananPembelian detail, double jumlah) {
+    private CatatDetailPenerimaanRequest rejected(DetailPesananPembelian detail, double jumlah) {
         return CatatDetailPenerimaanRequest.builder()
                 .detailPesananId(detail.getId())
                 .jumlahDiterima(0)

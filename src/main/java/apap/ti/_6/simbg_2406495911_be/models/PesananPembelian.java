@@ -58,7 +58,7 @@ public class PesananPembelian extends BaseEntity {
                 FROM detail_pesanan_pembelian dp
                 WHERE dp.pesanan_id = id)
             """)
-    private double totalPesanan;
+    private long totalPesanan;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
