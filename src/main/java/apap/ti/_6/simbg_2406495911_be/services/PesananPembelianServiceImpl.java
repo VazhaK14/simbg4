@@ -9,6 +9,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.pesananpembelian.PesananDeta
 import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
+import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananFilterException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananStateException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananPembelianNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
@@ -69,6 +70,8 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
             String pemasokId,
             LocalDate tanggalMulai,
             LocalDate tanggalSelesai) {
+
+        validateFilter(dapurId, pemasokId, tanggalMulai, tanggalSelesai);
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase();
         return pesananPembelianRepository.findAll().stream()
                 .filter(pesanan -> status == null || pesanan.getStatus() == status)
@@ -97,6 +100,25 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                                 .reversed()
                                 .thenComparing(PesananPembelian::getId, Comparator.reverseOrder()))
                 .toList();
+    }
+
+    private void validateFilter(
+            String dapurId, String pemasokId, LocalDate tanggalMulai, LocalDate tanggalSelesai) {
+
+        if (tanggalMulai != null
+                && tanggalSelesai != null
+                && tanggalMulai.isAfter(tanggalSelesai)) {
+            throw new InvalidPesananFilterException(
+                    "Tanggal mulai tidak boleh melebihi tanggal selesai");
+        }
+
+        if (dapurId != null && dapurId.isBlank()) {
+            throw new InvalidPesananFilterException("Dapur ID tidak boleh kosong");
+        }
+
+        if (pemasokId != null && pemasokId.isBlank()) {
+            throw new InvalidPesananFilterException("Pemasok ID tidak boleh kosong");
+        }
     }
 
     @Override
