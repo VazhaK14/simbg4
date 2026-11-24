@@ -65,7 +65,7 @@ gitleaks:
   variables:
     GIT_DEPTH: "0"
   script:
-    - gitleaks detect --source . --verbose --redact
+    - gitleaks detect --source . --verbose --redact --gitleaks-ignore-path=.gitleaksignore
 
 .buildah-login:
   image: quay.io/buildah/stable
