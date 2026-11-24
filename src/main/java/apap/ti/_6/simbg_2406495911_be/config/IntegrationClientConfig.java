@@ -1,9 +1,11 @@
 package apap.ti._6.simbg_2406495911_be.config;
 
-import apap.ti._6.simbg_2406495911_be.services.clients.InternalApiClient;
 import apap.ti._6.simbg_2406495911_be.services.clients.RestInternalApiClient;
+import apap.ti._6.simbg_2406495911_be.services.clients.RestInternalApiClientImpl;
 import apap.ti._6.simbg_2406495911_be.services.clients.Simbg1ApiService;
+import apap.ti._6.simbg_2406495911_be.services.clients.Simbg1ApiServiceImpl;
 import apap.ti._6.simbg_2406495911_be.services.clients.Simbg3ApiService;
+import apap.ti._6.simbg_2406495911_be.services.clients.Simbg3ApiServiceImpl;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -19,15 +21,15 @@ import java.net.http.HttpClient;
 class IntegrationClientConfig {
     @Bean
     Simbg1ApiService simbg1ApiService(IntegrationProperties properties) {
-        return new Simbg1ApiService(createClient("SIMBG1", properties.simbg1(), properties));
+        return new Simbg1ApiServiceImpl(createClient("SIMBG1", properties.simbg1(), properties));
     }
 
     @Bean
     Simbg3ApiService simbg3ApiService(IntegrationProperties properties) {
-        return new Simbg3ApiService(createClient("SIMBG3", properties.simbg3(), properties));
+        return new Simbg3ApiServiceImpl(createClient("SIMBG3", properties.simbg3(), properties));
     }
 
-    private InternalApiClient createClient(
+    private RestInternalApiClient createClient(
             String service,
             IntegrationProperties.Endpoint endpoint,
             IntegrationProperties properties) {
@@ -36,12 +38,16 @@ class IntegrationClientConfig {
         var requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.readTimeout());
 
+        String url = endpoint.url().replaceFirst("/+$", "");
         RestClient restClient =
-                RestClient.builder().baseUrl(endpoint.url()).requestFactory(requestFactory).build();
+                RestClient.builder()
+                        .baseUrl(url.endsWith("/api") ? url : url + "/api")
+                        .requestFactory(requestFactory)
+                        .build();
         String apiKey =
                 StringUtils.hasText(endpoint.apiKey())
                         ? endpoint.apiKey()
                         : properties.sharedApiKey();
-        return new RestInternalApiClient(service, apiKey, restClient);
+        return new RestInternalApiClientImpl(service, apiKey, restClient);
     }
 }

@@ -490,7 +490,7 @@ Saat sequence mutasi dibuat, nomor awal diambil dari nomor terbesar pada ID muta
 
 ### 4.9 Menu siklus tersedia untuk pemakaian
 
-Atur `SIMBG1_URL` dan `SIMBG3_URL` ke alamat dasar service sebelum `/api`, misalnya `http://localhost:8081` dan `http://localhost:8083`. Panggilan internal memakai `X-API-KEY` dari `INTERNAL_API_KEY`. Jika kedua service memakai key berbeda, isi `SIMBG1_API_KEY` dan `SIMBG3_API_KEY` masing-masing.
+Atur `SIMBG1_URL` dan `SIMBG3_URL` ke alamat dasar service, misalnya `http://localhost:8081/api` dan `http://localhost:8083/api`. Alamat tanpa akhiran `/api` juga diterima. Panggilan internal memakai `X-API-KEY` dari `INTERNAL_API_KEY`. Jika kedua service memakai key berbeda, isi `SIMBG1_API_KEY` dan `SIMBG3_API_KEY` masing-masing.
 
 ```text
 GET /api/pemakaian/menu-tersedia?tanggal=2026-11-24&dapurId=DPR0001
@@ -500,3 +500,22 @@ Authorization: Bearer <JWT>
 Parameter `tanggal` wajib untuk kedua role. `ADMIN` wajib mengirim `dapurId`. Untuk `PETUGAS_SPPG`, dapur diambil dari JWT.
 
 SIMBG4 mengambil pemetaan sekolah dari SIMBG3 lalu meminta menu `DISETUJUI` ke SIMBG1 untuk setiap sekolah. Pemakaian berstatus `DRAFT` atau `DIKONFIRMASI` menyembunyikan menu di dapur yang sama. Pemakaian `DIBATALKAN` mengizinkan menu muncul kembali. Daftar kosong mendapat `200 Success` dengan `data: []`. Jika service gagal dihubungi atau timeout, respons `503` menyebut nama service terkait.
+
+### 4.10 Buat pemakaian bahan
+
+```http
+POST /api/pemakaian/create?dapurId=DPR0001
+Authorization: Bearer <JWT>
+Content-Type: application/json
+
+{
+  "menuSiklusId": "MSK0001",
+  "jumlahPorsi": 120
+}
+```
+
+`jumlahPorsi` opsional dan memakai `targetPenerima` dari menu jika tidak dikirim. Untuk `ADMIN`, query `dapurId` memilih dapur. Jika dihilangkan, SIMBG4 memakai satu-satunya dapur lokal yang melayani sekolah menu. `PETUGAS_SPPG` selalu memakai dapur dari JWT.
+
+SIMBG1 menyediakan resep lewat `GET /api/internal/menu-siklus/{id}/kebutuhan-bahan`. SIMBG4 memerlukan `tanggal`, `sekolahId`, dan `status` bersama data resep untuk memvalidasi menu. Kuantitas `jumlahPerPorsiResep` dikalikan dengan jumlah porsi yang diminta. Jika respons juga memberikan kuantitas total `jumlah` untuk resep, total tersebut diskalakan menurut `jumlahPorsi / targetPorsiResep`.
+
+Respons `201` berisi pemakaian `DRAFT` dan detail kebutuhan, stok layak saat ini, serta kekurangan per bahan. Pembuatan draft tidak mengubah stok. Menu tidak ditemukan mendapat `404`. Menu yang belum disetujui, sekolah di luar cakupan dapur, atau pemakaian ganda mendapat `409`. Tanggal lewat atau jumlah porsi tidak positif mendapat `400`. Kegagalan service atau timeout mendapat `503`.

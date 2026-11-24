@@ -2,7 +2,12 @@ package apap.ti._6.simbg_2406495911_be.repositories;
 
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -16,4 +21,8 @@ public interface DapurRepository extends JpaRepository<Dapur, String> {
     public List<Dapur> findAll();
 
     public Optional<Dapur> findTopByOrderByIdDesc();
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT dapur FROM Dapur dapur WHERE dapur.id = :id")
+    Optional<Dapur> findByIdForUpdate(@Param("id") String id);
 }

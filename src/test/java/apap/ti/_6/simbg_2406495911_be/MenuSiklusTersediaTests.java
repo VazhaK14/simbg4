@@ -3,19 +3,26 @@ package apap.ti._6.simbg_2406495911_be;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import apap.ti._6.simbg_2406495911_be.enums.Status;
+import apap.ti._6.simbg_2406495911_be.enums.bahanbaku.Satuan;
 import apap.ti._6.simbg_2406495911_be.enums.pemakaian.StatusPemakaian;
+import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
+import apap.ti._6.simbg_2406495911_be.models.DetailPemakaianBahan;
 import apap.ti._6.simbg_2406495911_be.models.PemakaianBahan;
+import apap.ti._6.simbg_2406495911_be.repositories.BahanBakuRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.DapurRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PemakaianBahanRepository;
 
 import com.nimbusds.jose.jwk.source.ImmutableSecret;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+
+import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +32,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -42,6 +50,8 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
@@ -55,6 +65,9 @@ import java.util.function.Function;
 class MenuSiklusTersediaTests {
     private static final String TANGGAL = "2026-11-24";
     private static final String PATH = "/api/pemakaian/menu-tersedia";
+    private static final String CREATE_PATH = "/api/pemakaian/create";
+    private static final String MAPPING = "[{\"sekolahId\":\"SKL0001\",\"namaSekolah\":\"SD Agam\"}]";
+    private static final String MENU_BODY = "{\"menuSiklusId\":\"MSK0001\"}";
     private static final String SIMBG1_KEY = "simbg1-test-key";
     private static final Upstream SIMBG1 = new Upstream();
     private static final Upstream SIMBG3 = new Upstream();
@@ -62,6 +75,8 @@ class MenuSiklusTersediaTests {
     @Autowired private MockMvc mockMvc;
     @Autowired private DapurRepository dapurRepository;
     @Autowired private PemakaianBahanRepository pemakaianBahanRepository;
+    @Autowired private BahanBakuRepository bahanBakuRepository;
+    @Autowired private EntityManager entityManager;
     @Value("${app.jwt.secret}") private String jwtSecret;
     @Value("${app.jwt.issuer}") private String jwtIssuer;
     @Value("${app.internal-api-key}") private String sharedApiKey;
@@ -189,6 +204,142 @@ class MenuSiklusTersediaTests {
         assertUnavailable("SIMBG1");
         SIMBG1.reply = request -> new Reply(200, "[]", 2_000);
         assertUnavailable("SIMBG1");
+    }
+
+    @Test
+    void petugasCreatesDraftWithDefaultPortionsAndPersistsActorAndDetails() throws Exception {
+        LocalDate today = jakartaToday();
+        createDapur("DPR0001");
+        createBahan("BAH0001", Satuan.KG);
+        createBahan("BAH0002", Satuan.LITER);
+        SIMBG3.reply = request -> ok(MAPPING);
+        SIMBG1.reply = request -> ok(resep(today, "DISETUJUI"));
+
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY).param("dapurId", "DPR0002"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value(201))
+                .andExpect(jsonPath("$.data[0].id").value(org.hamcrest.Matchers.matchesPattern("PMK[0-9]{4,}")))
+                .andExpect(jsonPath("$.data[0].dapurId").value("DPR0001"))
+                .andExpect(jsonPath("$.data[0].menuSiklusId").value("MSK0001"))
+                .andExpect(jsonPath("$.data[0].namaMenu").value("Menu Produksi"))
+                .andExpect(jsonPath("$.data[0].tanggalProduksi").value(today.toString()))
+                .andExpect(jsonPath("$.data[0].status").value("DRAFT"))
+                .andExpect(jsonPath("$.data[0].jumlahPorsi").value(50))
+                .andExpect(jsonPath("$.data[0].dibuatOleh").value("akun-uji"))
+                .andExpect(jsonPath("$.data[0].namaPembuat").value("Pengguna Uji"))
+                .andExpect(jsonPath("$.data[0].detail.length()").value(2))
+                .andExpect(jsonPath("$.data[0].detail[0].id").value(org.hamcrest.Matchers.matchesPattern("DPM[0-9]{4,}")))
+                .andExpect(jsonPath("$.data[0].detail[0].jumlahKebutuhan").value(7.5))
+                .andExpect(jsonPath("$.data[0].detail[0].jumlahDipakai").value(0))
+                .andExpect(jsonPath("$.data[0].detail[0].stokLayak").value(0))
+                .andExpect(jsonPath("$.data[0].detail[0].kekurangan").value(7.5))
+                .andExpect(jsonPath("$.data[0].detail[1].jumlahKebutuhan").value(10.0))
+                .andExpect(jsonPath("$.data[0].detail[1].satuan").value("LITER"));
+
+        assertEquals(new Request("/api/internal/menu-siklus/MSK0001/kebutuhan-bahan",
+                null, "GET", SIMBG1_KEY, null), SIMBG1.requests.getFirst());
+        assertEquals("dapurId=DPR0001", SIMBG3.requests.getFirst().query());
+        entityManager.flush();
+        entityManager.clear();
+        var saved = pemakaianBahanRepository.findAll().getFirst();
+        assertEquals(today, saved.getTanggalProduksi());
+        assertEquals("akun-uji", saved.getDibuatOleh());
+        assertEquals(StatusPemakaian.DRAFT, saved.getStatus());
+        assertEquals(2, countDetails());
+    }
+
+    @Test
+    void allowsCancelledUsageAndInfersAdminKitchenBeforeRejectingDuplicates() throws Exception {
+        Dapur dapur = createDapur("DPR0001");
+        createDapur("DPR0002");
+        createBahan("BAH0001", Satuan.KG);
+        createBahan("BAH0002", Satuan.LITER);
+        savePemakaian("PMK9001", dapur, "MSK0001", StatusPemakaian.DIBATALKAN);
+        SIMBG3.reply = request -> ok("dapurId=DPR0001".equals(request.query()) ? MAPPING : "[]");
+        SIMBG1.reply = request -> ok("[" + resep(jakartaToday(), "DISETUJUI") + "]");
+
+        var body = "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":40}";
+        mockMvc.perform(createRequest("ADMIN", null, body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data[0].jumlahPorsi").value(40))
+                .andExpect(jsonPath("$.data[0].detail[0].jumlahKebutuhan").value(6.0))
+                .andExpect(jsonPath("$.data[0].detail[1].jumlahKebutuhan").value(8.0));
+        mockMvc.perform(createRequest("ADMIN", null, MENU_BODY).param("dapurId", "DPR0001"))
+                .andExpect(status().isConflict());
+        assertEquals(2, pemakaianBahanRepository.count());
+        assertEquals(2, countDetails());
+    }
+
+    @Test
+    void rejectsUnauthenticatedUnauthorizedAndInvalidCreateRequestsBeforeCallingUpstream() throws Exception {
+        mockMvc.perform(post(CREATE_PATH).contextPath("/api"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Unauthorized. silakan login terlebih dahulu"));
+        for (String role : List.of("KEPALA_SPPG", "AHLI_GIZI", "KOORDINATOR_BGN", "OPERATOR_SEKOLAH")) {
+            mockMvc.perform(createRequest(role, "DPR0001", "{"))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.message").value("Anda tidak memiliki akses ke resource ini."));
+        }
+        for (String invalid : List.of("{}", "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":0}",
+                "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":-1}")) {
+            mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", invalid))
+                    .andExpect(status().isBadRequest());
+        }
+        assertTrue(SIMBG1.requests.isEmpty());
+        assertTrue(SIMBG3.requests.isEmpty());
+    }
+
+    @Test
+    void rejectsMissingUnapprovedPastAndOutOfScopeMenusAndUpstreamTimeoutsWithoutWriting() throws Exception {
+        LocalDate today = jakartaToday();
+        createDapur("DPR0001");
+        SIMBG1.reply = request -> new Reply(404, "[]", 0);
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isNotFound());
+        SIMBG1.reply = request -> ok(resep(today, "REVIEW"));
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isConflict());
+        SIMBG1.reply = request -> ok(resep(today.minusDays(1), "DISETUJUI"));
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isBadRequest());
+        SIMBG1.reply = request -> ok(resep(today, "DISETUJUI"));
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isConflict());
+        SIMBG1.reply = request -> new Reply(500, "[]", 0);
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("SIMBG1 tidak dapat dihubungi"));
+        SIMBG1.reply = request -> new Reply(200, "[]", 2_000);
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value("SIMBG1 tidak dapat dihubungi"));
+        assertEquals(0, pemakaianBahanRepository.count());
+        assertEquals(0, countDetails());
+    }
+
+    private MockHttpServletRequestBuilder createRequest(String role, String dapurId, String body) {
+        return post(CREATE_PATH).contextPath("/api").contentType(MediaType.APPLICATION_JSON).content(body)
+                .header(HttpHeaders.AUTHORIZATION, authorization(role, dapurId));
+    }
+
+    private long countDetails() {
+        return entityManager.createQuery("SELECT COUNT(detail) FROM DetailPemakaianBahan detail", Long.class)
+                .getSingleResult();
+    }
+
+    private void createBahan(String id, Satuan satuan) {
+        bahanBakuRepository.save(BahanBaku.builder().id(id).nama(id).kategori("Bahan Uji")
+                .satuan(satuan).stokMinimum(0).status(Status.AKTIF).build());
+    }
+
+    private static LocalDate jakartaToday() {
+        return LocalDate.now(ZoneId.of("Asia/Jakarta"));
+    }
+
+    private static String resep(LocalDate tanggal, String status) {
+        return """
+                {"menuSiklusId":"MSK0001","resepId":"RSP0001","namaMenu":"Menu Produksi",
+                 "tanggal":"%s","sekolahId":"SKL0001","status":"%s",
+                 "targetPenerima":50,"targetPorsiResep":100,
+                 "bahan":[{"bahanBakuId":"BAH0001","jumlah":15,"satuan":"kg"},
+                          {"bahanBakuId":"BAH0002","jumlahPerPorsiResep":0.2,"satuan":"LITER"}]}
+                """.formatted(tanggal, status);
     }
 
     private void assertUnavailable(String service) throws Exception {

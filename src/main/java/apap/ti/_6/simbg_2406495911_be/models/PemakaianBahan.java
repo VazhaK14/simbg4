@@ -16,6 +16,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+import java.time.LocalDate;
+
 @Entity
 @Getter
 @SuperBuilder
@@ -33,6 +35,12 @@ public class PemakaianBahan extends BaseEntity {
 
     @Column(name = "menu_siklus_id", nullable = false)
     private String menuSiklusId;
+
+    private String namaMenu;
+    private LocalDate tanggalProduksi;
+    private Integer jumlahPorsi;
+    private String dibuatOleh;
+    private String namaPembuat;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)

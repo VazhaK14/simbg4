@@ -12,7 +12,11 @@ import java.util.Collection;
 import java.util.Set;
 
 @Repository
-public interface PemakaianBahanRepository extends JpaRepository<PemakaianBahan, String> {
+public interface PemakaianBahanRepository
+        extends JpaRepository<PemakaianBahan, String>, PemakaianBahanInsertRepository {
+    boolean existsByDapurIdAndMenuSiklusIdAndStatusNot(
+            String dapurId, String menuSiklusId, StatusPemakaian status);
+
     @Query(
             """
             SELECT DISTINCT pemakaian.menuSiklusId FROM PemakaianBahan pemakaian

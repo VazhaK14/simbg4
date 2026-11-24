@@ -171,8 +171,8 @@ public class SecurityConfig {
                 new WebExpressionAuthorizationManager(MutasiStokController.WRITE_ACCESS);
         WebExpressionAuthorizationManager expiredWriteAccess =
                 new WebExpressionAuthorizationManager(BatchPersediaanController.WRITE_ACCESS);
-        WebExpressionAuthorizationManager menuTersediaAccess =
-                new WebExpressionAuthorizationManager(PemakaianBahanController.MENU_TERSEDIA_ACCESS);
+        WebExpressionAuthorizationManager pencatatanPemakaianAccess =
+                new WebExpressionAuthorizationManager(PemakaianBahanController.PENCATATAN_ACCESS);
         return http.addFilter(webConfig.corsFilter(mapper))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(
@@ -200,9 +200,11 @@ public class SecurityConfig {
                                                 HttpMethod.PUT, "/persediaan/batch/{id}/expired")
                                         .access(expiredWriteAccess)
                                         .requestMatchers(HttpMethod.GET, "/pemakaian/menu-tersedia")
-                                        .access(menuTersediaAccess)
+                                        .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.HEAD, "/pemakaian/menu-tersedia")
-                                        .access(menuTersediaAccess)
+                                        .access(pencatatanPemakaianAccess)
+                                        .requestMatchers(HttpMethod.POST, "/pemakaian/create")
+                                        .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.GET, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS)
