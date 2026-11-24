@@ -17,14 +17,16 @@ import java.util.function.Supplier;
 
 @Service
 public class ReplicaSyncServiceImpl implements ReplicaSyncService {
-    private static final Map<Replica, Integer> LOCK_IDS = Map.of(Replica.DAPUR, 1, Replica.BAHAN_BAKU, 2);
+    private static final Map<Replica, Integer> LOCK_IDS =
+            Map.of(Replica.DAPUR, 1, Replica.BAHAN_BAKU, 2);
 
     private final Map<Replica, AtomicBoolean> running =
             Map.of(Replica.DAPUR, new AtomicBoolean(), Replica.BAHAN_BAKU, new AtomicBoolean());
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
 
-    public ReplicaSyncServiceImpl(JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
+    public ReplicaSyncServiceImpl(
+            JdbcTemplate jdbc, PlatformTransactionManager transactionManager) {
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactionManager);
         this.transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -37,30 +39,43 @@ public class ReplicaSyncServiceImpl implements ReplicaSyncService {
             throw new SyncInProgressException();
         }
         try {
-            return transaction.execute(status -> {
-                if (!acquireDatabaseLock(replica)) {
-                    throw new SyncInProgressException();
-                }
-                return operation.get();
-            });
+            return transaction.execute(
+                    status -> {
+                        if (!acquireDatabaseLock(replica)) {
+                            throw new SyncInProgressException();
+                        }
+                        return operation.get();
+                    });
         } finally {
             syncing.set(false);
         }
     }
 
     private boolean acquireDatabaseLock(Replica replica) {
-        return Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) connection -> {
-            if (!"PostgreSQL".equals(connection.getMetaData().getDatabaseProductName())) {
-                return true;
-            }
-            // The lock is shared by application instances and released with the transaction.
-            try (PreparedStatement statement = connection.prepareStatement(
-                    "SELECT pg_try_advisory_xact_lock(240649591, ?)")) {
-                statement.setInt(1, LOCK_IDS.get(replica));
-                try (ResultSet result = statement.executeQuery()) {
-                    return result.next() && result.getBoolean(1);
-                }
-            }
-        }));
+        return Boolean.TRUE.equals(
+                jdbc.execute(
+                        (ConnectionCallback<Boolean>)
+                                connection -> {
+                                    if (!"PostgreSQL"
+                                            .equals(
+                                                    connection
+                                                            .getMetaData()
+                                                            .getDatabaseProductName())) {
+                                        return true;
+                                    }
+                                    // The lock is shared by application instances and released with
+                                    // the
+                                    // transaction.
+                                    try (PreparedStatement statement =
+                                            connection.prepareStatement(
+                                                    "SELECT"
+                                                        + " pg_try_advisory_xact_lock(240649591,"
+                                                        + " ?)")) {
+                                        statement.setInt(1, LOCK_IDS.get(replica));
+                                        try (ResultSet result = statement.executeQuery()) {
+                                            return result.next() && result.getBoolean(1);
+                                        }
+                                    }
+                                }));
     }
 }
