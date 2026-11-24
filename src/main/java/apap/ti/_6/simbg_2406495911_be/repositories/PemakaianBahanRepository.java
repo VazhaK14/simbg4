@@ -21,6 +21,10 @@ import java.util.Set;
 @Repository
 public interface PemakaianBahanRepository
         extends JpaRepository<PemakaianBahan, String>, PemakaianBahanInsertRepository {
+    long countByStatus(StatusPemakaian status);
+
+    long countByDapurIdAndStatus(String dapurId, StatusPemakaian status);
+
     boolean existsByDapurIdAndMenuSiklusIdAndStatusNot(
             String dapurId, String menuSiklusId, StatusPemakaian status);
 

@@ -273,8 +273,11 @@ Status yang umum digunakan:
 
 | Method | Endpoint           | Keterangan                                                                                                                                                                                           |
 | ------ | ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/`                | Ringkasan beranda: pemasok aktif, pesanan berjalan, penerimaan hari ini, batch mendekati kedaluwarsa, dan batch kedaluwarsa. Endpoint ini adalah tambahan yang belum tercantum pada collection awal. |
+| `GET`  | `/beranda`          | Ringkasan pemasok aktif, pesanan berjalan, penerimaan hari ini, batch mendekati kedaluwarsa, batch kedaluwarsa yang masih berstok, dan pemakaian berstatus `DRAFT`. |
+| `GET`  | `/`                | Ringkasan beranda dengan format respons lama. |
 | `GET`  | `/actuator/health` | Memeriksa status kesehatan aplikasi.                                                                                                                                                                 |
+
+`GET /beranda` memerlukan Bearer JWT dari `ADMIN`, `KOORDINATOR_BGN`, `KEPALA_SPPG`, atau `PETUGAS_SPPG`. Ringkasan untuk `KEPALA_SPPG` dan `PETUGAS_SPPG` memakai dapur dari token. Pemasok aktif dihitung lintas dapur.
 
 ### 4.3 Dapur dan bahan baku
 
