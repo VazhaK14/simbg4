@@ -16,8 +16,8 @@ public class DetailPesananPembelianResponse {
     private BahanBakuResponse bahanBaku;
 
     private double jumlahDipesan;
-    private double hargaSatuan;
-    private double subtotal;
+    private long hargaSatuan;
+    private long subtotal;
     private double jumlahDiterima;
     private double sisaJumlah;
 }

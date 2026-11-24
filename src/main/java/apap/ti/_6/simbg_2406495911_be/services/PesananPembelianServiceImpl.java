@@ -11,6 +11,7 @@ import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananFilterException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananStateException;
+import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananAccessDeniedException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananPembelianNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
@@ -142,6 +143,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
     @Transactional(readOnly = true)
     public PesananDetailResponse getDetailPesanan(String id) {
         PesananPembelian pesanan = findById(id);
+        validatePesananAccess(pesanan, "DUMMY", "DUMMY");
         List<DetailPesananPembelianResponse> detailResponses =
                 detailPesananPembelianRepository.findAllByPesananId(id).stream()
                         .map(this::toDetailResponse)
@@ -157,6 +159,15 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                 .detailPesanan(detailResponses)
                 .penerimaan(penerimaanResponses)
                 .build();
+    }
+
+    private void validatePesananAccess(PesananPembelian pesanan, String role, String dapurId) {
+        if ("KEPALA_SPPG".equals(role) || "PETUGAS_SPPG".equals(role)) {
+
+            if (dapurId == null || !pesanan.getDapur().getId().equals(dapurId)) {
+                throw new PesananAccessDeniedException();
+            }
+        }
     }
 
     @Override
@@ -331,7 +342,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                 .bahanBaku(detail.getBahanBaku().toResponse())
                 .jumlahDipesan(detail.getJumlahDipesan())
                 .hargaSatuan(detail.getHargaSatuan())
-                .subtotal(detail.getJumlahDipesan() * detail.getHargaSatuan())
+                .subtotal((long) (detail.getJumlahDipesan() * detail.getHargaSatuan()))
                 .jumlahDiterima(jumlahDiterima)
                 .sisaJumlah(Math.max(0, detail.getJumlahDipesan() - jumlahDiterima))
                 .build();
