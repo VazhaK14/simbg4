@@ -131,7 +131,9 @@ deploy:
         --env DB_PASSWORD='$(escape "$DB_PASSWORD")' \
         --env ALLOWED_ORIGINS='$(escape "$ALLOWED_ORIGINS")' \
         --env SPRING_JPA_HIBERNATE_DDL_AUTO=update \
-        '$SIMBG4_IMAGE'      echo "Waiting for \$TARGET_CONTAINER to become healthy..."
+        '$SIMBG4_IMAGE'      
+
+      echo "Waiting for \$TARGET_CONTAINER to become healthy..."
 
       READY=0
       for i in \$(seq 1 30); do
