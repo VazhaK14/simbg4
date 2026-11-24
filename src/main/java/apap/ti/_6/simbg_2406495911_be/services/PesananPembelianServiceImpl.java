@@ -9,7 +9,11 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.pesananpembelian.PesananDeta
 import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
+import apap.ti._6.simbg_2406495911_be.exceptions.bahanbaku.BahanBakuNotFoundException;
+import apap.ti._6.simbg_2406495911_be.exceptions.dapur.DapurNotFoundException;
+import apap.ti._6.simbg_2406495911_be.exceptions.pemasok.PemasokNotFoundException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananFilterException;
+import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananRequestException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananStateException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananAccessDeniedException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananPembelianNotFoundException;
@@ -193,19 +197,28 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
 
     @Override
     public PesananPembelian createPesanan(CreatePesananRequest request) {
-        validateDetails(request.getCreateDetailPesananRequest());
         if (request.getEstimasiTiba().isBefore(request.getTanggalPesanan())) {
-            throw new InvalidPesananStateException(
-                    "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal " + "pesanan!");
+            throw new InvalidPesananRequestException(
+                    "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal pesanan!");
         }
 
-        Pemasok pemasok = getActivePemasok(request.getPemasokId());
-        Dapur dapur = dapurService.findById(request.getDapurId());
+        List<CreateDetailPesananRequest> details = request.getCreateDetailPesananRequest();
+        Pemasok pemasok;
+        Dapur dapur;
+        try {
+            validateDetails(details);
+            pemasok = getActivePemasok(request.getPemasokId());
+            dapur = dapurService.findById(request.getDapurId());
+        } catch (InvalidPesananStateException | BahanBakuNotFoundException
+                | PemasokNotFoundException | DapurNotFoundException exception) {
+            throw new InvalidPesananRequestException(exception.getMessage());
+        }
+
         if (dapur.getStatus() != Status.AKTIF) {
-            throw new InvalidPesananStateException("Dapur harus berstatus aktif!");
+            throw new InvalidPesananRequestException("Dapur harus berstatus aktif!");
         }
 
-        long totalPesanan = calculateTotal(request.getCreateDetailPesananRequest());
+        long totalPesanan = calculateTotal(details);
         String lastId =
                 pesananPembelianRepository
                         .findTopByOrderByIdDesc()
@@ -223,7 +236,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                         .catatan(request.getCatatan())
                         .build();
         pesanan = pesananPembelianRepository.save(pesanan);
-        saveDetails(pesanan, request.getCreateDetailPesananRequest());
+        saveDetails(pesanan, details);
         return pesanan;
     }
 
@@ -240,15 +253,17 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                     "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal " + "pesanan!");
         }
 
-        validateDetails(request.getCreateDetailPesananRequest());
+        List<CreateDetailPesananRequest> details = request.getCreateDetailPesananRequest();
+        validateDetails(details);
         Pemasok pemasok = getActivePemasok(request.getPemasokId());
+        long totalPesanan = calculateTotal(details);
         List<DetailPesananPembelian> oldDetails =
                 detailPesananPembelianRepository.findAllByPesananId(id);
         detailPesananPembelianRepository.deleteAll(oldDetails);
         detailPesananPembelianRepository.flush();
-        saveDetails(pesanan, request.getCreateDetailPesananRequest());
+        saveDetails(pesanan, details);
         pesanan.updatePesanan(pemasok, request.getEstimasiTiba(), request.getCatatan());
-        pesanan.setTotalPesanan(calculateTotal(request.getCreateDetailPesananRequest()));
+        pesanan.setTotalPesanan(totalPesanan);
     }
 
     @Override
@@ -317,16 +332,26 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                             .bahanBaku(bahanBakuService.findById(request.getBahanBakuId()))
                             .jumlahDipesan(request.getJumlahDipesan())
                             .hargaSatuan(request.getHargaSatuan())
-                            .subtotal(request.getJumlahDipesan() * request.getHargaSatuan())
+                            .subtotal(calculateSubtotal(request))
                             .build();
             detailPesananPembelianRepository.save(detail);
         }
     }
 
     private long calculateTotal(List<CreateDetailPesananRequest> details) {
-        return details.stream()
-                .mapToLong(detail -> detail.getJumlahDipesan() * detail.getHargaSatuan())
-                .sum();
+        long total = 0;
+        try {
+            for (CreateDetailPesananRequest detail : details) {
+                total = Math.addExact(total, calculateSubtotal(detail));
+            }
+        } catch (ArithmeticException exception) {
+            throw new InvalidPesananRequestException("Nominal pesanan melebihi batas Long!");
+        }
+        return total;
+    }
+
+    private long calculateSubtotal(CreateDetailPesananRequest detail) {
+        return Math.multiplyExact(detail.getJumlahDipesan(), detail.getHargaSatuan());
     }
 
     private double getJumlahDiterima(DetailPesananPembelian detail) {
@@ -342,7 +367,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                 .bahanBaku(detail.getBahanBaku().toResponse())
                 .jumlahDipesan(detail.getJumlahDipesan())
                 .hargaSatuan(detail.getHargaSatuan())
-                .subtotal((long) (detail.getJumlahDipesan() * detail.getHargaSatuan()))
+                .subtotal(detail.getSubtotal())
                 .jumlahDiterima(jumlahDiterima)
                 .sisaJumlah(Math.max(0, detail.getJumlahDipesan() - jumlahDiterima))
                 .build();

@@ -25,6 +25,7 @@ import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemasok.InvalidPemasokStateException;
 import apap.ti._6.simbg_2406495911_be.exceptions.penerimaanbarang.UnprocessablePenerimaanRequestException;
+import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananRequestException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananStateException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
 import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
@@ -44,6 +45,8 @@ import apap.ti._6.simbg_2406495911_be.services.PenerimaanBarangService;
 import apap.ti._6.simbg_2406495911_be.services.PesananPembelianService;
 import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
+
+import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -67,6 +70,7 @@ import java.util.List;
 class SimbgBusinessFlowTests {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
+    @Autowired private EntityManager entityManager;
     @Autowired private DapurRepository dapurRepository;
     @Autowired private BahanBakuRepository bahanBakuRepository;
     @Autowired private DetailPesananPembelianRepository detailPesananPembelianRepository;
@@ -118,15 +122,84 @@ class SimbgBusinessFlowTests {
                 basePesananRequest(
                         List.of(detail(beras.getId(), 1, 1), detail(beras.getId(), 2, 2)));
         assertThrows(
-                InvalidPesananStateException.class,
+                InvalidPesananRequestException.class,
                 () -> pesananPembelianService.createPesanan(duplicateRequest));
 
         telur.setStatus(Status.TIDAK_AKTIF);
         assertThrows(
-                InvalidPesananStateException.class,
+                InvalidPesananRequestException.class,
                 () ->
                         pesananPembelianService.createPesanan(
                                 basePesananRequest(List.of(detail(telur.getId(), 1, 1)))));
+    }
+
+    @Test
+    void createPesananEndpointPersistsExactLongAmounts() throws Exception {
+        String request = """
+                {
+                  "dapurId": "%s",
+                  "pemasokId": "%s",
+                  "tanggalPesanan": "2026-11-24",
+                  "estimasiTanggalTiba": "2026-11-24",
+                  "detail": [
+                    {"bahanBakuId": "%s", "jumlahDipesan": 1, "hargaSatuan": 9007199254740993},
+                    {"bahanBakuId": "%s", "jumlahDipesan": 2, "hargaSatuan": 5}
+                  ]
+                }
+                """.formatted(dapur.getId(), pemasok.getId(), beras.getId(), telur.getId());
+
+        var response = mockMvc.perform(
+                        post("/pesanan/create").contentType("application/json").content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value(201))
+                .andExpect(jsonPath("$.data[0].status").value("DIPESAN"))
+                .andReturn().getResponse();
+        var order = objectMapper.readTree(response.getContentAsString()).path("data").get(0);
+        String id = order.path("id").asText();
+        assertTrue(id.matches("PO\\d{4}"));
+        assertEquals(9_007_199_254_741_003L, order.path("totalPesanan").asLong());
+
+        entityManager.flush();
+        entityManager.clear();
+        PesananPembelian savedOrder = pesananPembelianService.findById(id);
+        assertEquals(9_007_199_254_741_003L, savedOrder.getTotalPesanan());
+        var subtotals = getDetails(savedOrder).stream()
+                .map(DetailPesananPembelian::getSubtotal).sorted().toList();
+        assertEquals(List.of(10L, 9_007_199_254_741_003L - 10), subtotals);
+    }
+
+    @Test
+    void createPesananEndpointRejectsInvalidDatesAndOverflow() throws Exception {
+        var invalidDate = basePesananRequest(List.of(detail(beras.getId(), 1, 1)));
+        invalidDate.setEstimasiTiba(invalidDate.getTanggalPesanan().minusDays(1));
+        var subtotalOverflow = basePesananRequest(List.of(detail(beras.getId(), 2, Long.MAX_VALUE)));
+        var totalOverflow = basePesananRequest(List.of(
+                detail(beras.getId(), 1, Long.MAX_VALUE), detail(telur.getId(), 1, 1)));
+
+        for (CreatePesananRequest request : List.of(invalidDate, subtotalOverflow, totalOverflow)) {
+            mockMvc.perform(post("/pesanan/create")
+                            .contentType("application/json")
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
+        }
+        assertTrue(pesananPembelianService.findAll(null, null, null, null, null, null).isEmpty());
+    }
+
+    @Test
+    void legacyOrderRemainsReadableWithoutStoredAmounts() {
+        String id = createPesanan(10, 10).getId();
+        entityManager.flush();
+        entityManager.createNativeQuery("UPDATE pesanan_pembelian SET total_pesanan = NULL")
+                .executeUpdate();
+        entityManager.createNativeQuery("UPDATE detail_pesanan_pembelian SET subtotal = NULL")
+                .executeUpdate();
+        entityManager.clear();
+
+        var response = pesananPembelianService.getDetailPesanan(id);
+        assertEquals(350_000L, response.getPesanan().getTotalPesanan());
+        assertEquals(List.of(100_000L, 250_000L), response.getDetailPesanan().stream()
+                .map(detail -> detail.getSubtotal()).sorted().toList());
     }
 
     @Test

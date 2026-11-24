@@ -147,7 +147,7 @@ public class DataSeeder implements CommandLineRunner {
                         .pemasok(pemasok)
                         .tanggalPesan(LocalDate.now().minusDays(2))
                         .estimasiTiba(LocalDate.now())
-                        .totalPesanan(1_200_000)
+                        .totalPesanan(1_200_000L)
                         .status(StatusPesanan.SEBAGIAN_DITERIMA)
                         .catatan("Pesanan contoh partial receiving")
                         .build();
@@ -162,7 +162,7 @@ public class DataSeeder implements CommandLineRunner {
                             .bahanBaku(bahan.get(i - 1))
                             .jumlahDipesan(20)
                             .hargaSatuan(20_000)
-                            .subtotal(400_000)
+                            .subtotal(400_000L)
                             .build();
             details.add(detailPesananPembelianRepository.save(detail));
         }
