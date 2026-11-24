@@ -10,6 +10,7 @@ import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.MutasiStokNotFoundEx
 import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
 import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
+import apap.ti._6.simbg_2406495911_be.repositories.DetailPemakaianBahanRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
 import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
@@ -30,14 +31,17 @@ import java.util.List;
 public class MutasiStokServiceImpl implements MutasiStokService {
     private final MutasiStokRepository mutasiStokRepository;
     private final BatchPersediaanRepository batchPersediaanRepository;
+    private final DetailPemakaianBahanRepository detailPemakaianBahanRepository;
     private final MutasiPersediaanFactory mutasiPersediaanFactory;
 
     public MutasiStokServiceImpl(
             MutasiStokRepository mutasiStokRepository,
             BatchPersediaanRepository batchPersediaanRepository,
+            DetailPemakaianBahanRepository detailPemakaianBahanRepository,
             MutasiPersediaanFactory mutasiPersediaanFactory) {
         this.mutasiStokRepository = mutasiStokRepository;
         this.batchPersediaanRepository = batchPersediaanRepository;
+        this.detailPemakaianBahanRepository = detailPemakaianBahanRepository;
         this.mutasiPersediaanFactory = mutasiPersediaanFactory;
     }
 
@@ -122,6 +126,9 @@ public class MutasiStokServiceImpl implements MutasiStokService {
             throw new InvalidMutasiStokStateException(
                     "Jumlah tidak boleh melebihi stok tersedia pada batch persediaan!");
         }
+        if (alasan == Alasan.PEMAKAIAN) {
+            validateReferensiPemakaian(batch, referensiId);
+        }
 
         double stokSebelum = batch.getStokTersedia();
         MutasiPersediaan mutasiPersediaan = mutasiPersediaanFactory.get(jenis);
@@ -156,6 +163,15 @@ public class MutasiStokServiceImpl implements MutasiStokService {
                 MasaSimpanUtil.determineStatus(
                         stokSesudah, batch.getTanggalKadaluarsa(), LocalDate.now()));
         return mutasiStokRepository.insert(mutasi);
+    }
+
+    private void validateReferensiPemakaian(BatchPersediaan batch, String referensiId) {
+        if (referensiId == null || referensiId.isBlank()
+                || !detailPemakaianBahanRepository.existsByIdAndPemakaianBahanDapurIdAndBahanBakuId(
+                        referensiId, batch.getDapur().getId(), batch.getBahanBaku().getId())) {
+            throw new InvalidMutasiStokRequestException(
+                    "Referensi pemakaian harus berupa ID detail pemakaian untuk dapur dan bahan batch yang sama!");
+        }
     }
 
     private BatchPersediaan findBatchForUpdate(String id) {

@@ -100,14 +100,15 @@ public class PesananInternalServiceImpl implements PesananInternalService {
                             .setScale(0, RoundingMode.HALF_UP)
                             .longValueExact();
             totalNilaiDiterima = Math.addExact(totalNilaiDiterima, nilaiDiterima);
-            detailResponse.add(PesananSelesaiResponse.Detail.builder()
-                    .id(detail.getId())
-                    .bahanBakuId(detail.getBahanBaku().getId())
-                    .namaBahan(detail.getBahanBaku().getNama())
-                    .jumlahDiterima(jumlahDiterima.doubleValue())
-                    .hargaSatuan(detail.getHargaSatuan())
-                    .nilaiDiterima(nilaiDiterima)
-                    .build());
+            detailResponse.add(
+                    PesananSelesaiResponse.Detail.builder()
+                            .id(detail.getId())
+                            .bahanBakuId(detail.getBahanBaku().getId())
+                            .namaBahan(detail.getBahanBaku().getNama())
+                            .jumlahDiterima(jumlahDiterima.doubleValue())
+                            .hargaSatuan(detail.getHargaSatuan())
+                            .nilaiDiterima(nilaiDiterima)
+                            .build());
         }
         return PesananSelesaiResponse.builder()
                 .id(pesanan.getId())

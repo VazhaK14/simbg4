@@ -2,6 +2,8 @@ package apap.ti._6.simbg_2406495911_be;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -12,10 +14,12 @@ import apap.ti._6.simbg_2406495911_be.enums.batchpersediaan.StatusMasaSimpan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.enums.pemakaian.StatusPemakaian;
+import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.InvalidMutasiStokRequestException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
 import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
 import apap.ti._6.simbg_2406495911_be.models.DetailPemakaianBahan;
 import apap.ti._6.simbg_2406495911_be.models.DetailPenerimaanBarang;
+import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.models.PemakaianBahan;
 import apap.ti._6.simbg_2406495911_be.repositories.BahanBakuRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
@@ -44,6 +48,7 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
@@ -80,6 +85,61 @@ class PemakaianBahanLifecycleTests {
     @Autowired private EntityManager entityManager;
     @Value("${app.jwt.secret}") private String jwtSecret;
     @Value("${app.jwt.issuer}") private String jwtIssuer;
+
+    @Test
+    void seededStockHasAnOpeningMutationRecordedBySystem() {
+        List<MutasiStok> mutations = mutasiRepository.findAll();
+
+        assertEquals(3, mutations.size());
+        for (MutasiStok mutasi : mutations) {
+            BatchPersediaan batch = mutasi.getBatchPersediaan();
+            assertEquals(Jenis.MASUK, mutasi.getJenis());
+            assertEquals(Alasan.PENERIMAAN, mutasi.getAlasan());
+            assertEquals("SISTEM", mutasi.getDilakukanOleh());
+            assertEquals("SISTEM", mutasi.getNamaPelaku());
+            assertEquals(batch.getDetailPenerimaanBarang().getId(), mutasi.getReferensiId());
+            assertEquals(0, mutasi.getStokSebelum());
+            assertEquals(batch.getStokAwal(), mutasi.getJumlah());
+            assertEquals(batch.getStokTersedia(), mutasi.getStokSesudah());
+        }
+    }
+
+    @Test
+    void usageMutationRequiresMatchingDetailBeforeChangingStock() {
+        BatchPersediaan batch = batchRepository.findById("BAT0002").orElseThrow();
+        PemakaianBahan pemakaian = savePemakaian("PMK9101", DAPUR, StatusPemakaian.DRAFT);
+        saveDetail("DPM9101", pemakaian, "BAH0001", 2);
+        long originalMutations = mutasiRepository.count();
+        double originalStock = batch.getStokTersedia();
+
+        for (String invalidReference : List.of(pemakaian.getId(), "DPM9101")) {
+            assertThrows(InvalidMutasiStokRequestException.class,
+                    () -> mutasiStokService.createMutasiStok(
+                            batch.getId(), Jenis.KELUAR, 1, Alasan.PEMAKAIAN, invalidReference, null));
+        }
+        assertEquals(originalStock, batch.getStokTersedia());
+        assertEquals(originalMutations, mutasiRepository.count());
+    }
+
+    @Test
+    void rollbackRestoresBatchAndDiscardsMutation() {
+        String batchId = "BAT0002";
+        BatchPersediaan batch = batchRepository.findById(batchId).orElseThrow();
+        double originalStock = batch.getStokTersedia();
+        StatusMasaSimpan originalStatus = batch.getStatusMasaSimpan();
+        MutasiStok mutation = mutasiStokService.createMutasiStok(
+                batchId, Jenis.KELUAR, originalStock, Alasan.PENYESUAIAN, null, "Uji rollback");
+        entityManager.flush();
+        assertEquals(StatusMasaSimpan.HABIS, batch.getStatusMasaSimpan());
+
+        TestTransaction.flagForRollback();
+        TestTransaction.end();
+
+        BatchPersediaan restored = batchRepository.findById(batchId).orElseThrow();
+        assertEquals(originalStock, restored.getStokTersedia());
+        assertEquals(originalStatus, restored.getStatusMasaSimpan());
+        assertTrue(mutasiRepository.findById(mutation.getId()).isEmpty());
+    }
 
     @Test
     void detailUsesStoredDataAndRecalculatesStockWithKitchenScope() throws Exception {

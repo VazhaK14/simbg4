@@ -6,7 +6,8 @@ import java.time.LocalDate;
 import java.util.List;
 
 public interface PesananInternalService {
-    List<PesananSelesaiResponse> findAll(String dapurId, LocalDate tanggalMulai, LocalDate tanggalSelesai);
+    List<PesananSelesaiResponse> findAll(
+            String dapurId, LocalDate tanggalMulai, LocalDate tanggalSelesai);
 
     PesananSelesaiResponse findById(String id);
 }

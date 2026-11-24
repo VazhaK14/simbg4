@@ -12,4 +12,7 @@ public interface DetailPemakaianBahanRepository
     @EntityGraph(attributePaths = "bahanBaku")
     List<DetailPemakaianBahan> findAllByPemakaianBahanIdOrderByCreatedAtAscIdAsc(
             String pemakaianId);
+
+    boolean existsByIdAndPemakaianBahanDapurIdAndBahanBakuId(
+            String id, String dapurId, String bahanBakuId);
 }

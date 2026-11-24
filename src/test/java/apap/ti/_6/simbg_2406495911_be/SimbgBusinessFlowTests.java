@@ -1313,8 +1313,8 @@ class SimbgBusinessFlowTests {
         var expired = receiveStockBatch(order, detail, 2, today);
         var earlierExpired = receiveStockBatch(order, detail, 1, today.minusDays(1));
         var empty = receiveStockBatch(order, detail, 0.5, today.plusDays(3));
-        mutasiStokService.createMutasiStok(
-                empty.getId(), Jenis.KELUAR, 0.5, Alasan.PEMAKAIAN, "PEM-TEST", "Produksi");
+        mutasiStokService.createPenyesuaianStok(
+                adjustment(empty, Jenis.KELUAR, 0.5, "Koreksi stok fisik"));
         beras.setStokMinimum(0.3);
 
         String path = "/api/persediaan";
@@ -1349,7 +1349,7 @@ class SimbgBusinessFlowTests {
                     .andExpect(jsonPath("$.data[0].batch[1].stokAwal").value(2))
                     .andExpect(jsonPath("$.data[0].batch[1].stokTersedia").value(2))
                     .andExpect(jsonPath("$.data[0].batch[2].statusMasaSimpan").value("HABIS"))
-                    .andExpect(jsonPath("$.data[0].historiMutasi[0].alasan").value("PEMAKAIAN"))
+                    .andExpect(jsonPath("$.data[0].historiMutasi[0].alasan").value("PENYESUAIAN"))
                     .andExpect(jsonPath("$.data[0].historiMutasi[0].namaPelaku").value("SISTEM"));
             if ("AHLI_GIZI".equals(role)) {
                 for (String deniedPath : List.of(path + "/masa-simpan", "/api/mutasi")) {
@@ -1463,6 +1463,26 @@ class SimbgBusinessFlowTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.message").value("Success"))
                 .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void mutationHistoryHasNoUpdateOrDeleteEndpoint() throws Exception {
+        PesananPembelian order = createPesanan(10, 10);
+        DetailPesananPembelian detail = getDetails(order).getFirst();
+        BatchPersediaan batch = receiveStockBatch(order, detail, 2, LocalDate.now().plusDays(10));
+        String mutationId = mutasiStokRepository.findAll().getFirst().getId();
+
+        mockMvc.perform(put("/mutasi/{id}", mutationId)
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                        .contentType("application/json").content("{\"jumlah\":1}"))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(delete("/mutasi/{id}", mutationId)
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization))
+                .andExpect(status().isNotFound());
+
+        assertEquals(1, mutasiStokRepository.count());
+        assertEquals(2, mutasiStokRepository.findById(mutationId).orElseThrow().getJumlah());
+        assertEquals(2, batch.getStokTersedia());
     }
 
     @Test
