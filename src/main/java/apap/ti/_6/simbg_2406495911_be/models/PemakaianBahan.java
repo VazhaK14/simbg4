@@ -1,0 +1,40 @@
+package apap.ti._6.simbg_2406495911_be.models;
+
+import apap.ti._6.simbg_2406495911_be.enums.pemakaian.StatusPemakaian;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.Index;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.experimental.SuperBuilder;
+
+@Entity
+@Getter
+@SuperBuilder
+@NoArgsConstructor
+@Table(
+        name = "pemakaian_bahan",
+        indexes =
+                @Index(
+                        name = "idx_pemakaian_bahan_dapur_menu",
+                        columnList = "dapur_id, menu_siklus_id"))
+public class PemakaianBahan extends BaseEntity {
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "dapur_id", nullable = false)
+    private Dapur dapur;
+
+    @Column(name = "menu_siklus_id", nullable = false)
+    private String menuSiklusId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private StatusPemakaian status;
+}

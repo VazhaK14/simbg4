@@ -487,3 +487,16 @@ Payload penyesuaian:
 Saat aplikasi mulai dengan `ddl-auto=update`, skema PostgreSQL lama diperbarui agar kolom alasan juga menerima `PEMAKAIAN`. API menggunakan ejaan `KEDALUWARSA` dan `MENDEKATI_KEDALUWARSA` untuk respons.
 
 Saat sequence mutasi dibuat, nomor awal diambil dari nomor terbesar pada ID mutasi yang sudah tersimpan ditambah satu. Penerimaan, penyesuaian, pengeluaran kedaluwarsa, dan data contoh memakai sequence yang sama. Format ID `MUT...` tetap berlaku setelah restart.
+
+### 4.9 Menu siklus tersedia untuk pemakaian
+
+Atur `SIMBG1_URL` dan `SIMBG3_URL` ke alamat dasar service sebelum `/api`, misalnya `http://localhost:8081` dan `http://localhost:8083`. Panggilan internal memakai `X-API-KEY` dari `INTERNAL_API_KEY`. Jika kedua service memakai key berbeda, isi `SIMBG1_API_KEY` dan `SIMBG3_API_KEY` masing-masing.
+
+```text
+GET /api/pemakaian/menu-tersedia?tanggal=2026-11-24&dapurId=DPR0001
+Authorization: Bearer <JWT>
+```
+
+Parameter `tanggal` wajib untuk kedua role. `ADMIN` wajib mengirim `dapurId`. Untuk `PETUGAS_SPPG`, dapur diambil dari JWT.
+
+SIMBG4 mengambil pemetaan sekolah dari SIMBG3 lalu meminta menu `DISETUJUI` ke SIMBG1 untuk setiap sekolah. Pemakaian berstatus `DRAFT` atau `DIKONFIRMASI` menyembunyikan menu di dapur yang sama. Pemakaian `DIBATALKAN` mengizinkan menu muncul kembali. Daftar kosong mendapat `200 Success` dengan `data: []`. Jika service gagal dihubungi atau timeout, respons `503` menyebut nama service terkait.

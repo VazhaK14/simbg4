@@ -26,8 +26,18 @@ server:
 
 app:
   internal-api-key: ${INTERNAL_API_KEY:}
+  integration:
+    shared-api-key: ${app.internal-api-key}
+    connect-timeout: ${SIMBG_CONNECT_TIMEOUT:2s}
+    read-timeout: ${SIMBG_READ_TIMEOUT:3s}
+    simbg1:
+      url: ${SIMBG1_URL:http://localhost:8081}
+      api-key: ${SIMBG1_API_KEY:}
+    simbg3:
+      url: ${SIMBG3_URL:http://localhost:8083}
+      api-key: ${SIMBG3_API_KEY:}
   jwt:
-    secret: ${JWT_SECRET:}
+    secret: ${JWT_SECRET}
     issuer: ${JWT_ISSUER:http://localhost:8080}
   seed:
     enabled: true
