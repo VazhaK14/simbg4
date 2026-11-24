@@ -1,6 +1,7 @@
 stages:
   - test
   - build
+  - deploy
 
 workflow:
   rules:
@@ -14,7 +15,7 @@ variables:
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   SIMBG4_CONTAINER_NAME: "simbg4"
   DOCKERHUB_USERNAME: "vazha14"
-  PROFILE_IMAGE: "docker.io/$DOCKERHUB_USERNAME/$SIMBG4_CONTAINER_NAME:$CI_COMMIT_SHORT_SHA"
+  SIMBG4_IMAGE: "docker.io/$DOCKERHUB_USERNAME/$SIMBG4_CONTAINER_NAME:$CI_COMMIT_SHORT_SHA"
   STORAGE_DRIVER: vfs
   BUILDAH_FORMAT: docker
   BUILDAH_ISOLATION: chroot
@@ -82,5 +83,81 @@ build:
   extends: .buildah-login
   dependencies: []
   script:
-    - buildah build --platform=linux/amd64 -t "$PROFILE_IMAGE" .
-    - if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then buildah push "$PROFILE_IMAGE"; fi
+    - buildah build --platform=linux/amd64 -t "$SIMBG4_IMAGE" .
+    - if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then buildah push "$SIMBG4_IMAGE"; fi
+
+deploy:
+  stage: deploy
+  needs:
+    - build
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+  image: alpine:3.23.4
+  resource_group: production
+  before_script:
+    - chmod 400 "$SSH_PRIVATE_KEY"
+    - apk add --no-cache openssh-client
+  script:
+    - |
+      escape() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }
+      ssh -T -o StrictHostKeyChecking=no -p "$SSH_PORT" -i "$SSH_PRIVATE_KEY" "$SSH_USER@$SSH_HOST" << EOF
+      set -e
+
+      DEPLOY_DIR="$DEPLOY_DIR"
+      cd "\$DEPLOY_DIR"
+
+      docker network inspect '$DOCKER_NETWORK' > /dev/null
+      printf '%s' '$(escape "$DOCKERHUB_PASSWORD")' | docker login docker.io -u '$DOCKERHUB_USERNAME' --password-stdin
+
+      if docker ps --format '{{.Names}}' | grep -q '^${SIMBG4_CONTAINER_NAME}-blue\$'; then
+        ACTIVE_CONTAINER="${SIMBG4_CONTAINER_NAME}-blue"
+        TARGET_CONTAINER="${SIMBG4_CONTAINER_NAME}-green"
+      else
+        ACTIVE_CONTAINER="${SIMBG4_CONTAINER_NAME}-green"
+        TARGET_CONTAINER="${SIMBG4_CONTAINER_NAME}-blue"
+      fi
+
+      echo "Active: \$ACTIVE_CONTAINER -> Deploying to: \$TARGET_CONTAINER"
+
+      docker container rm -f "\$TARGET_CONTAINER" || true
+
+      docker run --detach --pull always \
+        --name "\$TARGET_CONTAINER" \
+        --restart unless-stopped \
+        --network '$DOCKER_NETWORK' \
+        --env SIMBG4_SERVER_PORT=8084 \
+        --env DB_URL='$(escape "$SIMBG4_DB_URL")' \
+        --env DB_USERNAME='$(escape "$DB_USERNAME")' \
+        --env DB_PASSWORD='$(escape "$DB_PASSWORD")' \
+        --env ALLOWED_ORIGINS='$(escape "$ALLOWED_ORIGINS")' \
+        --env SPRING_JPA_HIBERNATE_DDL_AUTO=update \
+        '$SIMBG4_IMAGE'      echo "Waiting for \$TARGET_CONTAINER to become healthy..."
+
+      READY=0
+      for i in \$(seq 1 30); do
+        STATUS=\$(docker exec simbg4-nginx wget -q -S -O /dev/null "http://\$TARGET_CONTAINER:8084/api/" 2>&1 | awk '/HTTP\// {print \$2}' | tail -n1 || true)
+        if [ -n "\$STATUS" ] && [ "\$STATUS" != "502" ] && [ "\$STATUS" != "503" ]; then
+          echo "\$TARGET_CONTAINER is ready (HTTP \$STATUS)"
+          READY=1
+          break
+        fi
+        sleep 2
+      done
+
+      if [ "\$READY" -ne 1 ]; then
+        echo "Health check failed for \$TARGET_CONTAINER. Rolling back..."
+        docker logs --tail 50 "\$TARGET_CONTAINER" || true
+        docker container rm -f "\$TARGET_CONTAINER" || true
+        exit 1
+      fi
+
+      echo "Switching Nginx traffic to \$TARGET_CONTAINER..."
+      printf 'set \$active_backend "%s";\n' "\$TARGET_CONTAINER" > upstream.inc
+      docker exec simbg4-nginx nginx -t
+      docker exec simbg4-nginx nginx -s reload
+
+      echo "Stopping old container \$ACTIVE_CONTAINER..."
+      docker container rm -f "\$ACTIVE_CONTAINER" || true
+
+      docker image prune -af --filter "label!=keep" || true
+      EOF
