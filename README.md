@@ -194,7 +194,7 @@ Windows:
 .\gradlew.bat bootRun
 ```
 
-Backend tersedia pada `http://localhost:8084/api`. Pada startup pertama, Hibernate membuat atau memperbarui schema karena `ddl-auto` bernilai `update`. `DataSeeder` mengisi data contoh hanya jika tabel utama masih kosong.
+Backend tersedia pada `http://localhost:8084/api`. Pada startup pertama, Hibernate membuat atau memperbarui skema karena `ddl-auto` bernilai `update`. Data contoh bersifat opsional. Gunakan `SEED_ENABLED=true` untuk mengisinya ketika tabel utama masih kosong.
 
 Ambil JWT dari `data[0].token` pada respons login Profile, lalu pakai sebagai Bearer token:
 
@@ -283,15 +283,17 @@ Status yang umum digunakan:
 
 | Method | Endpoint | Query opsional              | Keterangan                             |
 | ------ | -------- | --------------------------- | -------------------------------------- |
-| `GET`  | `/dapur` | `status=AKTIF\|TIDAK_AKTIF` | Menampilkan data referensi dapur.      |
-| `GET`  | `/bahan` | `status=AKTIF\|TIDAK_AKTIF` | Menampilkan data referensi bahan baku. |
+| `GET` | `/dapur` | `status=AKTIF\|TIDAK_AKTIF` | Daftar dapur beserta `updatedAt`. Kepala dan petugas hanya melihat dapurnya sendiri. |
+| `GET` | `/bahan` | `kategori`, `status=AKTIF\|NONAKTIF` | Daftar bahan baku. |
+| `POST` | `/dapur/sinkron` | | Sinkronisasi penuh dari SIMBG3, khusus `ADMIN`. |
+| `POST` | `/bahan/sinkron` | | Sinkronisasi penuh dari SIMBG1, khusus `ADMIN`. |
+| `PUT` | `/bahan/{id}/stok-minimum` | | Ubah stok minimum, khusus `ADMIN` dan `KEPALA_SPPG`. |
 
-Contoh penggunaan filter:
+Kedua sinkronisasi manual tanpa body dan mengembalikan `jumlahDitambahkan`, `jumlahDiperbarui`, serta `waktuSinkron` saat berhasil. Respons `409` menandakan sinkronisasi untuk replika tersebut sedang berjalan. Respons `503` menandakan sumber tidak tersedia. Contoh body stok minimum: `{"stokMinimum": 12.5}`.
 
-```text
-GET /dapur?status=AKTIF
-GET /bahan?status=AKTIF
-```
+Isi `SIMBG1_URL` dan `SIMBG3_URL` untuk memilih sumber data. Gunakan `SIMBG1_API_KEY` atau `SIMBG3_API_KEY` jika kuncinya berbeda dari `INTERNAL_API_KEY`. Sinkronisasi otomatis berjalan saat startup dan setiap `MASTER_SYNC_INTERVAL_MENIT` menit, dengan nilai bawaan 15. Pengaturan `MASTER_SYNC_ENABLED=false` menonaktifkan sinkronisasi otomatis.
+
+Daftar dapur dan bahan menampilkan replika yang sudah pernah diterima dari sumbernya. Data contoh dan data lama yang belum tersinkron tetap tersimpan untuk transaksi historis.
 
 ### 4.4 Pemasok
 

@@ -26,6 +26,9 @@ server:
 
 app:
   internal-api-key: ${INTERNAL_API_KEY:}
+  master-sync:
+    enabled: ${MASTER_SYNC_ENABLED:true}
+    interval-menit: ${MASTER_SYNC_INTERVAL_MENIT:15}
   integration:
     shared-api-key: ${app.internal-api-key}
     connect-timeout: ${SIMBG_CONNECT_TIMEOUT:2s}
@@ -40,6 +43,6 @@ app:
     secret: ${JWT_SECRET}
     issuer: ${JWT_ISSUER:http://localhost:8080}
   seed:
-    enabled: true
+    enabled: ${SEED_ENABLED:false}
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}

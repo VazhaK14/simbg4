@@ -20,6 +20,10 @@ public interface DapurRepository extends JpaRepository<Dapur, String> {
 
     public List<Dapur> findAll();
 
+    List<Dapur> findAllByDireplikasiSimbg3TrueOrderByIdAsc();
+
+    Optional<Dapur> findByIdAndDireplikasiSimbg3True(String id);
+
     public Optional<Dapur> findTopByOrderByIdDesc();
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)

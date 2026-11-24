@@ -7,6 +7,8 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.LocalDateTime;
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -17,4 +19,5 @@ public class DapurResponse {
     private String nama;
     private String lokasi;
     private Status status;
+    private LocalDateTime updatedAt;
 }

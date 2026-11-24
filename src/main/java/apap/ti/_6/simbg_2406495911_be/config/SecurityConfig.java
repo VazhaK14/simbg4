@@ -1,6 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.config;
 
 import apap.ti._6.simbg_2406495911_be.controllers.BatchPersediaanController;
+import apap.ti._6.simbg_2406495911_be.controllers.BahanBakuController;
 import apap.ti._6.simbg_2406495911_be.controllers.MutasiStokController;
 import apap.ti._6.simbg_2406495911_be.controllers.PemasokController;
 import apap.ti._6.simbg_2406495911_be.controllers.PemakaianBahanController;
@@ -173,6 +174,8 @@ public class SecurityConfig {
                 new WebExpressionAuthorizationManager(BatchPersediaanController.WRITE_ACCESS);
         WebExpressionAuthorizationManager pencatatanPemakaianAccess =
                 new WebExpressionAuthorizationManager(PemakaianBahanController.PENCATATAN_ACCESS);
+        WebExpressionAuthorizationManager stokMinimumAccess =
+                new WebExpressionAuthorizationManager(BahanBakuController.STOK_MINIMUM_ACCESS);
         return http.addFilter(webConfig.corsFilter(mapper))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(
@@ -205,6 +208,10 @@ public class SecurityConfig {
                                         .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.POST, "/pemakaian/create")
                                         .access(pencatatanPemakaianAccess)
+                                        .requestMatchers(HttpMethod.POST, "/dapur/sinkron", "/bahan/sinkron")
+                                        .hasRole("ADMIN")
+                                        .requestMatchers(HttpMethod.PUT, "/bahan/{id}/stok-minimum")
+                                        .access(stokMinimumAccess)
                                         .requestMatchers(HttpMethod.PUT,
                                                 "/pemakaian/{id}/konfirmasi", "/pemakaian/batalkan")
                                         .access(pencatatanPemakaianAccess)

@@ -134,6 +134,7 @@ class SimbgBusinessFlowTests {
                                 .nama("SPPG Test")
                                 .lokasi("Depok")
                                 .status(Status.AKTIF)
+                                .direplikasiSimbg3(true)
                                 .build());
         pemasok =
                 pemasokService.addPemasok(

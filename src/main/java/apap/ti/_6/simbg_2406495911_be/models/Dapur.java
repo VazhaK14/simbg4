@@ -15,7 +15,10 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 @Entity
+@DynamicUpdate
 @Data
 @SuperBuilder
 @NoArgsConstructor
@@ -34,7 +37,11 @@ public class Dapur extends BaseEntity {
     @Column(nullable = false)
     private Status status;
 
+    @Column(name = "direplikasi_simbg3")
+    private Boolean direplikasiSimbg3;
+
     public DapurResponse toResponse() {
-        return DapurResponse.builder().id(id).nama(nama).lokasi(lokasi).status(status).build();
+        return DapurResponse.builder()
+                .id(id).nama(nama).lokasi(lokasi).status(status).updatedAt(updatedAt).build();
     }
 }
