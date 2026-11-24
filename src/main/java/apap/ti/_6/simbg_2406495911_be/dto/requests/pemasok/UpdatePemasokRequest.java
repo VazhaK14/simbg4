@@ -7,4 +7,6 @@ import lombok.Setter;
 @Getter
 @Setter
 @NoArgsConstructor
-public class UpdatePemasokRequest extends CreatePemasokRequest {}
+public class UpdatePemasokRequest extends CreatePemasokRequest {
+    private String id;
+}

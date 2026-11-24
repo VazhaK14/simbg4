@@ -23,4 +23,12 @@ public class DetailPenerimaanBarangResponse {
     private String kodeBatch;
     private LocalDate tanggalKadaluarsa;
     private String batchId;
+
+    public String getNamaBahan() {
+        return bahanBaku == null ? null : bahanBaku.getNama();
+    }
+
+    public LocalDate getTanggalKedaluwarsa() {
+        return tanggalKadaluarsa;
+    }
 }

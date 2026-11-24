@@ -4,7 +4,11 @@ public enum Satuan {
     KG("kg"),
     LITER("liter"),
     PCS("pcs"),
-    PACK("pack");
+    PACK("pack"),
+    GRAM("gram"),
+    MILILITER("mililiter"),
+    BUTIR("butir"),
+    BUNGKUS("bungkus");
 
     private final String displayName;
 

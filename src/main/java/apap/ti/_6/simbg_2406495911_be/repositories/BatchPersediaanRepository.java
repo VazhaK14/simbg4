@@ -13,29 +13,49 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface BatchPersediaanRepository extends JpaRepository<BatchPersediaan, String> {
+    String BATCH_LAYAK = """
+            SELECT batch FROM BatchPersediaan batch
+            WHERE batch.dapur.id = :dapurId AND batch.bahanBaku.id IN :bahanIds
+                AND batch.statusMasaSimpan IN (AMAN, MENDEKATI_KADALUWARSA)
+                AND batch.stokTersedia > 0 AND batch.tanggalKadaluarsa > :today
+            ORDER BY batch.tanggalKadaluarsa, batch.tanggalMasuk, batch.id
+            """;
+
+    @Query(BATCH_LAYAK)
+    List<BatchPersediaan> findBatchLayak(
+            @Param("dapurId") String dapurId, @Param("bahanIds") Collection<String> bahanIds,
+            @Param("today") LocalDate today);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(BATCH_LAYAK)
+    List<BatchPersediaan> findBatchLayakForUpdate(
+            @Param("dapurId") String dapurId, @Param("bahanIds") Collection<String> bahanIds,
+            @Param("today") LocalDate today);
+
+    public List<BatchPersediaan> findAllByDapurId(String dapurId);
 
     public List<BatchPersediaan> findAllByDapurIdAndBahanBakuId(String dapurId, String bahanBakuId);
 
     @Modifying
-    @Query(
-            "UPDATE BatchPersediaan bp SET bp.statusMasaSimpan = 'KADALUWARSA' "
-                    + "WHERE bp.statusMasaSimpan = 'AMAN' AND bp.tanggalKadaluarsa <= :now")
-    public void perbaruiStatusKadaluarsa(@Param("now") LocalDate now);
-
-    @Modifying
-    @Query(
-            "UPDATE BatchPersediaan bp SET bp.statusMasaSimpan = "
-                    + "'MENDEKATI_KADALUWARSA' "
-                    + "WHERE bp.stokTersedia > 0 "
-                    + "AND bp.tanggalKadaluarsa > :startDate "
-                    + "AND bp.tanggalKadaluarsa < :endDate")
-    public void perbaruiStatusMendekatiKadaluwarsa(
-            @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+    @Query("""
+            UPDATE BatchPersediaan b
+            SET b.statusMasaSimpan = CASE
+                WHEN b.stokTersedia <= 0 THEN :habis
+                WHEN b.tanggalKadaluarsa <= :today THEN :kedaluwarsa
+                WHEN b.tanggalKadaluarsa <= :threshold THEN :mendekati
+                ELSE :aman
+            END
+            """)
+    public void updateStatusMasaSimpan(
+            @Param("today") LocalDate today, @Param("threshold") LocalDate threshold,
+            @Param("habis") StatusMasaSimpan habis, @Param("kedaluwarsa") StatusMasaSimpan kedaluwarsa,
+            @Param("mendekati") StatusMasaSimpan mendekati, @Param("aman") StatusMasaSimpan aman);
 
     public Optional<BatchPersediaan> findByIdAndStatusMasaSimpan(
             String id, StatusMasaSimpan statusMasaSimpan);

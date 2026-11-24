@@ -17,15 +17,18 @@ import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 
 import lombok.AllArgsConstructor;
-import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
+
+import org.hibernate.annotations.Immutable;
 
 import java.time.LocalDateTime;
 
 @Entity
-@Data
+@Immutable
+@Getter
 @SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -74,6 +77,12 @@ public class MutasiStok extends BaseEntity {
     @Column(nullable = true)
     private String keterangan;
 
+    @Column(name = "dilakukan_oleh")
+    private String dilakukanOleh;
+
+    @Column(name = "nama_pelaku")
+    private String namaPelaku;
+
     public MutasiStokResponse toResponse() {
         return MutasiStokResponse.builder()
                 .id(id)
@@ -90,6 +99,8 @@ public class MutasiStok extends BaseEntity {
                 .stokSesudah(stokSesudah)
                 .referensiId(referensiId)
                 .keterangan(keterangan)
+                .dilakukanOleh(dilakukanOleh)
+                .namaPelaku(namaPelaku)
                 .build();
     }
 }

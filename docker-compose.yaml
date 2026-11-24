@@ -19,28 +19,15 @@ services:
     networks:
       - simbg-network
 
-  simbg-apap-prometheus:
-    image: prom/prometheus:latest
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: simbg4-nginx
+    restart: unless-stopped
     ports:
-      - "19090:9090"
-    restart: "unless-stopped"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
+      - "80:80"
     volumes:
-      - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
-      - simbg-apap-prometheus:/prometheus
-    networks:
-      - simbg-network
-
-  simbg-apap-grafana:
-    image: grafana/grafana:latest
-    ports:
-      - "13000:3000"
-    restart: "unless-stopped"
-    depends_on:
-      - simbg-apap-prometheus
-    volumes:
-      - simbg-apap-grafana:/var/lib/grafana
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./upstream.inc:/etc/nginx/conf.d/upstream.inc:ro
     networks:
       - simbg-network
 

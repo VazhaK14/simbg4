@@ -3,6 +3,7 @@ package apap.ti._6.simbg_2406495911_be.utils;
 import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.enums.bahanbaku.Satuan;
+import apap.ti._6.simbg_2406495911_be.enums.batchpersediaan.StatusMasaSimpan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
@@ -11,7 +12,6 @@ import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
 import apap.ti._6.simbg_2406495911_be.models.DetailPenerimaanBarang;
 import apap.ti._6.simbg_2406495911_be.models.DetailPesananPembelian;
-import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.models.Pemasok;
 import apap.ti._6.simbg_2406495911_be.models.PenerimaanBarang;
 import apap.ti._6.simbg_2406495911_be.models.PesananPembelian;
@@ -20,10 +20,10 @@ import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.DapurRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.DetailPenerimaanBarangRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.DetailPesananPembelianRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PemasokRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PenerimaanBarangRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PesananPembelianRepository;
+import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 
 import jakarta.transaction.Transactional;
 
@@ -50,7 +50,7 @@ public class DataSeeder implements CommandLineRunner {
     private final PenerimaanBarangRepository penerimaanBarangRepository;
     private final DetailPenerimaanBarangRepository detailPenerimaanBarangRepository;
     private final BatchPersediaanRepository batchPersediaanRepository;
-    private final MutasiStokRepository mutasiStokRepository;
+    private final MutasiStokService mutasiStokService;
 
     public DataSeeder(
             DapurRepository dapurRepository,
@@ -61,7 +61,7 @@ public class DataSeeder implements CommandLineRunner {
             PenerimaanBarangRepository penerimaanBarangRepository,
             DetailPenerimaanBarangRepository detailPenerimaanBarangRepository,
             BatchPersediaanRepository batchPersediaanRepository,
-            MutasiStokRepository mutasiStokRepository) {
+            MutasiStokService mutasiStokService) {
         this.dapurRepository = dapurRepository;
         this.pemasokRepository = pemasokRepository;
         this.pesananPembelianRepository = pesananPembelianRepository;
@@ -70,7 +70,7 @@ public class DataSeeder implements CommandLineRunner {
         this.penerimaanBarangRepository = penerimaanBarangRepository;
         this.detailPenerimaanBarangRepository = detailPenerimaanBarangRepository;
         this.batchPersediaanRepository = batchPersediaanRepository;
-        this.mutasiStokRepository = mutasiStokRepository;
+        this.mutasiStokService = mutasiStokService;
     }
 
     @Override
@@ -147,7 +147,7 @@ public class DataSeeder implements CommandLineRunner {
                         .pemasok(pemasok)
                         .tanggalPesan(LocalDate.now().minusDays(2))
                         .estimasiTiba(LocalDate.now())
-                        .totalPesanan(1_200_000)
+                        .totalPesanan(1_200_000L)
                         .status(StatusPesanan.SEBAGIAN_DITERIMA)
                         .catatan("Pesanan contoh partial receiving")
                         .build();
@@ -162,7 +162,7 @@ public class DataSeeder implements CommandLineRunner {
                             .bahanBaku(bahan.get(i - 1))
                             .jumlahDipesan(20)
                             .hargaSatuan(20_000)
-                            .subtotal(400_000)
+                            .subtotal(400_000L)
                             .build();
             details.add(detailPesananPembelianRepository.save(detail));
         }
@@ -205,28 +205,14 @@ public class DataSeeder implements CommandLineRunner {
                             .kodeBatch(detailPenerimaan.getKodeBatch())
                             .tanggalMasuk(penerimaan.getTanggalTerima())
                             .tanggalKadaluarsa(expiries[i - 1])
-                            .stokAwal(10)
-                            .stokTersedia(10)
-                            .statusMasaSimpan(
-                                    MasaSimpanUtil.determineStatus(
-                                            10, expiries[i - 1], LocalDate.now()))
+                            .stokAwal(detailPenerimaan.getJumlahDiterima())
+                            .statusMasaSimpan(StatusMasaSimpan.HABIS)
                             .build();
             batch = batchPersediaanRepository.save(batch);
 
-            MutasiStok mutasi =
-                    MutasiStok.builder()
-                            .id(IdFactory.generateId(TipeModel.MUTASI_STOK, i))
-                            .batchPersediaan(batch)
-                            .tanggalMutasi(penerimaan.getTanggalTerima())
-                            .jenis(Jenis.MASUK)
-                            .jumlah(10)
-                            .alasan(Alasan.PENERIMAAN)
-                            .stokSebelum(0)
-                            .stokSesudah(10)
-                            .referensiId(detailPenerimaan.getId())
-                            .keterangan("Penerimaan barang")
-                            .build();
-            mutasiStokRepository.save(mutasi);
+            mutasiStokService.createMutasiStok(
+                    batch.getId(), Jenis.MASUK, detailPenerimaan.getJumlahDiterima(),
+                    Alasan.PENERIMAAN, detailPenerimaan.getId(), "Penerimaan barang");
         }
     }
 }

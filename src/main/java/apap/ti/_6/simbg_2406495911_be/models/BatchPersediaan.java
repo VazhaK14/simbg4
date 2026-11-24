@@ -93,25 +93,4 @@ public class BatchPersediaan extends BaseEntity {
                 .statusMasaSimpan(statusMasaSimpan)
                 .build();
     }
-
-    public void updateBatchPersediaan(
-            Dapur newDapur,
-            BahanBaku newBahanBaku,
-            DetailPenerimaanBarang newDetailPenerimaanbarang,
-            String newKodeBatch,
-            LocalDateTime newTanggalMasuk,
-            LocalDate newTanggalKadaluarsa,
-            double stokAwal,
-            double stokTersedia,
-            StatusMasaSimpan statusMasaSimpan) {
-        this.dapur = newDapur;
-        this.bahanBaku = newBahanBaku;
-        this.detailPenerimaanBarang = newDetailPenerimaanbarang;
-        this.kodeBatch = newKodeBatch;
-        this.tanggalMasuk = newTanggalMasuk;
-        this.tanggalKadaluarsa = newTanggalKadaluarsa;
-        this.stokAwal = stokAwal;
-        this.stokTersedia = stokTersedia;
-        this.statusMasaSimpan = statusMasaSimpan;
-    }
 }

@@ -6,10 +6,13 @@ import jakarta.transaction.Transactional;
 
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
+
 @Service("KELUAR")
 @Transactional
 public class MutasiPersediaanKeluar implements MutasiPersediaan {
     public double hitungStokSesudah(BatchPersediaan persediaan, double jumlah) {
-        return persediaan.getStokTersedia() - jumlah;
+        return BigDecimal.valueOf(persediaan.getStokTersedia())
+                .subtract(BigDecimal.valueOf(jumlah)).doubleValue();
     }
 }

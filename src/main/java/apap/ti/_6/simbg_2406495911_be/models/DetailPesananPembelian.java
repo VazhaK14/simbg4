@@ -17,8 +17,6 @@ import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.experimental.SuperBuilder;
 
-import org.hibernate.annotations.Formula;
-
 @Entity
 @Data
 @SuperBuilder
@@ -55,8 +53,12 @@ public class DetailPesananPembelian extends BaseEntity {
     @Positive(message = "harga satuan harus bilangan positif")
     private long hargaSatuan;
 
-    @Formula("COALESCE(jumlah_dipesan * harga_satuan, 0)")
-    private long subtotal;
+    @Column(name = "subtotal")
+    private Long subtotal;
+
+    public long getSubtotal() {
+        return subtotal == null ? (long) (jumlahDipesan * hargaSatuan) : subtotal;
+    }
 
     public DetailPesananPembelianResponse toResponse() {
         return DetailPesananPembelianResponse.builder()
@@ -64,7 +66,7 @@ public class DetailPesananPembelian extends BaseEntity {
                 .bahanBaku(bahanBaku.toResponse())
                 .jumlahDipesan(jumlahDipesan)
                 .hargaSatuan(hargaSatuan)
-                .subtotal(subtotal)
+                .subtotal(getSubtotal())
                 .jumlahDiterima(0)
                 .sisaJumlah(jumlahDipesan)
                 .build();

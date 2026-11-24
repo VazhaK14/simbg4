@@ -52,13 +52,19 @@ public class PesananPembelian extends BaseEntity {
                             constraint = "estimasi_tiba >= tanggal_pesan"))
     private LocalDate estimasiTiba;
 
+    @Column(name = "total_pesanan")
+    private Long totalPesanan;
+
+    // Pesanan lama belum memiliki kolom total saat dibuat.
     @Formula(
             """
-                (SELECT COALESCE(SUM(dp.jumlah_dipesan * dp.harga_satuan), 0)
-                FROM detail_pesanan_pembelian dp
-                WHERE dp.pesanan_id = id)
+                CASE WHEN total_pesanan IS NULL THEN
+                    (SELECT COALESCE(SUM(dp.jumlah_dipesan * dp.harga_satuan), 0)
+                     FROM detail_pesanan_pembelian dp
+                     WHERE dp.pesanan_id = id)
+                END
             """)
-    private long totalPesanan;
+    private Long totalPesananLama;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false)
@@ -67,6 +73,13 @@ public class PesananPembelian extends BaseEntity {
     @Column(nullable = true, length = 255)
     private String catatan;
 
+    public long getTotalPesanan() {
+        if (totalPesanan != null) {
+            return totalPesanan;
+        }
+        return totalPesananLama == null ? 0 : totalPesananLama;
+    }
+
     public PesananPembelianResponse toResponse() {
         return PesananPembelianResponse.builder()
                 .id(id)
@@ -74,7 +87,7 @@ public class PesananPembelian extends BaseEntity {
                 .dapur(dapur.toResponse())
                 .tanggalPesan(tanggalPesan)
                 .estimasiTiba(estimasiTiba)
-                .totalPesanan(totalPesanan)
+                .totalPesanan(getTotalPesanan())
                 .status(status)
                 .catatan(catatan)
                 .build();

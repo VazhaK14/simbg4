@@ -1,5 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.dto.requests.penerimaanbarang;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -25,6 +27,7 @@ public class CatatPenerimaanRequest {
     @NotNull(message = "Tanggal penerimaan tidak boleh kosong")
     private LocalDateTime tanggalPenerimaan;
 
+    @Size(max = 255, message = "Nomor dokumen maksimal 255 karakter")
     private String nomorDokumen;
 
     @Size(max = 255, message = "Catatan maksimal 255 karakter")
@@ -32,5 +35,7 @@ public class CatatPenerimaanRequest {
 
     @Valid
     @NotEmpty(message = "Minimal terdapat satu detail penerimaan")
-    private List<CatatDetailPenerimaanRequest> detailPenerimaan;
+    @JsonAlias("detail")
+    private List<@NotNull(message = "Detail penerimaan tidak boleh kosong") CatatDetailPenerimaanRequest>
+            detailPenerimaan;
 }

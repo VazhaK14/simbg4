@@ -26,6 +26,8 @@ public class IdFactory {
                     case DETAIL_PENERIMAAN_BARANG -> String.format("DTR%04d", counter);
                     case BATCH_PERSEDIAAN -> String.format("BAT%04d", counter);
                     case MUTASI_STOK -> String.format("MUT%04d", counter);
+                    case PEMAKAIAN_BAHAN -> String.format("PMK%04d", counter);
+                    case DETAIL_PEMAKAIAN_BAHAN -> String.format("DPM%04d", counter);
                     default -> "Tipe tidak valid";
                 };
         return result;

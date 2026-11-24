@@ -1,4 +1,4 @@
-package apap.ti._6.simbg_2406495911_be.services;
+package apap.ti._6.simbg_2406495911_be.services.pesananpembelian;
 
 import apap.ti._6.simbg_2406495911_be.dto.requests.pesananpembelian.CreatePesananRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pesananpembelian.UpdatePesananRequest;

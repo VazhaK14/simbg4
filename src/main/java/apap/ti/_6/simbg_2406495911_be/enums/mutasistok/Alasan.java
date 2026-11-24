@@ -1,9 +1,12 @@
 package apap.ti._6.simbg_2406495911_be.enums.mutasistok;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 public enum Alasan {
     PENERIMAAN("Penerimaan"),
     PENYESUAIAN("Penyesuaian"),
-    KADALUWARSA("Kadaluwarsa");
+    KADALUWARSA("Kedaluwarsa"),
+    PEMAKAIAN("Pemakaian");
 
     private final String displayName;
 
@@ -13,5 +16,14 @@ public enum Alasan {
 
     public String getDisplayName() {
         return displayName;
+    }
+
+    @JsonValue
+    public String toApiValue() {
+        return this == KADALUWARSA ? "KEDALUWARSA" : name();
+    }
+
+    public static Alasan fromApiValue(String value) {
+        return "KEDALUWARSA".equals(value) ? KADALUWARSA : valueOf(value);
     }
 }

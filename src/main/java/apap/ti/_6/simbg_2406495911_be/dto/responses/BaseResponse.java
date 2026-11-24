@@ -21,4 +21,8 @@ public class BaseResponse<T> {
     @Builder.Default
     private OffsetDateTime timestamp = OffsetDateTime.now(ZoneId.of("Asia/Jakarta"));
     private List<T> data;
+
+    public static BaseResponse<Void> error(int status, String message) {
+        return BaseResponse.<Void>builder().status(status).message(message).data(List.of()).build();
+    }
 }

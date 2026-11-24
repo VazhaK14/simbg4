@@ -13,6 +13,7 @@ public class HomeSummaryResponse {
     private long jumlahPemasokAktif;
     private long jumlahPesananBerjalan;
     private long jumlahPenerimaanHariIni;
-    private long jumlahBatchMendekatiKadaluarsa;
-    private long jumlahBatchKadaluarsa;
+    private long jumlahBatchMendekatiKedaluwarsa;
+    private long jumlahBatchKedaluwarsa;
+    private long jumlahPemakaianDraft;
 }

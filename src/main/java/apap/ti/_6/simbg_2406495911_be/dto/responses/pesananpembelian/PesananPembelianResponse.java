@@ -24,4 +24,20 @@ public class PesananPembelianResponse {
     private long totalPesanan;
     private StatusPesanan status;
     private String catatan;
+
+    public String getNamaDapur() {
+        return dapur == null ? null : dapur.getNama();
+    }
+
+    public String getNamaPemasok() {
+        return pemasok == null ? null : pemasok.getNama();
+    }
+
+    public LocalDate getTanggalPesanan() {
+        return tanggalPesan;
+    }
+
+    public LocalDate getEstimasiTanggalTiba() {
+        return estimasiTiba;
+    }
 }

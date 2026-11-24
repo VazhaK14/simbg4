@@ -3,11 +3,13 @@ package apap.ti._6.simbg_2406495911_be.repositories;
 import apap.ti._6.simbg_2406495911_be.models.PenerimaanBarang;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
-import java.time.LocalDateTime;
 
 @Repository
 public interface PenerimaanBarangRepository extends JpaRepository<PenerimaanBarang, String> {
@@ -16,11 +18,24 @@ public interface PenerimaanBarangRepository extends JpaRepository<PenerimaanBara
 
     public List<PenerimaanBarang> findAll();
 
+    public List<PenerimaanBarang> findAllByPesanan_DapurId(String dapurId);
+
     public List<PenerimaanBarang> findAllByPesananId(String pesananId);
+
+    public boolean existsByPesananId(String pesananId);
 
     public Optional<PenerimaanBarang> findById(String id);
 
     public Optional<PenerimaanBarang> findTopByOrderByIdDesc();
 
-    public long countByTanggalTerimaBetween(LocalDateTime start, LocalDateTime end);
+    @Query(
+            """
+            SELECT COUNT(penerimaan) FROM PenerimaanBarang penerimaan
+            WHERE penerimaan.tanggalTerima >= :start AND penerimaan.tanggalTerima < :end
+                AND (:dapurId IS NULL OR penerimaan.pesanan.dapur.id = :dapurId)
+            """)
+    long countByTanggalTerima(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end,
+            @Param("dapurId") String dapurId);
 }

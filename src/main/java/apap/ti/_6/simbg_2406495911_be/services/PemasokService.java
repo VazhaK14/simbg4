@@ -13,6 +13,8 @@ public interface PemasokService {
 
     public Pemasok findById(String id);
 
+    public Pemasok findByIdForUpdate(String id);
+
     public PemasokDetailResponse getDetail(String id);
 
     public Pemasok addPemasok(CreatePemasokRequest request);
