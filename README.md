@@ -338,22 +338,24 @@ Untuk update, `id` boleh disertakan di payload dan harus sama dengan ID di URL. 
 
 Nilai status pesanan: `DIPESAN`, `SEBAGIAN_DITERIMA`, `SELESAI`, `DITUTUP`, atau `DIBATALKAN`. Query tanggal menggunakan format `YYYY-MM-DD`.
 
+`ADMIN`, `KOORDINATOR_BGN`, `KEPALA_SPPG`, dan `PETUGAS_SPPG` dapat membaca pesanan. `ADMIN`, `KEPALA_SPPG`, dan `PETUGAS_SPPG` dapat membuat dan mengubah pesanan. Pembatalan dan penutupan dibatasi ke `ADMIN` dan `KEPALA_SPPG`. Akses kepala dan petugas dibatasi ke dapur dari JWT.
+
 Contoh penggunaan filter daftar pesanan:
 
 ```text
 GET /pesanan?status=DIPESAN&dapurId=DPR0001&pemasokId=SUP0001&tanggalMulai=2026-10-01&tanggalSelesai=2026-10-31
 ```
 
-Payload create:
+Contoh payload create. `dapurId` wajib untuk `ADMIN`. Untuk kepala dan petugas, backend memakai `dapurId` dari JWT.
 
 ```json
 {
   "dapurId": "DPR0001",
   "pemasokId": "SUP0001",
   "tanggalPesanan": "2026-10-22",
-  "estimasiTiba": "2026-10-25",
+  "estimasiTanggalTiba": "2026-10-25",
   "catatan": "Pembelian bahan baku untuk kebutuhan dapur",
-  "createDetailPesananRequest": [
+  "detail": [
     {
       "bahanBakuId": "BAH0001",
       "jumlahDipesan": 50,
@@ -363,14 +365,15 @@ Payload create:
 }
 ```
 
-Payload update hanya menerima pemasok, estimasi tiba, catatan, dan detail pesanan:
+Contoh payload update. `id` di payload boleh disertakan dan harus sama dengan ID di URL. Dapur pesanan tetap mengikuti pesanan awal.
 
 ```json
 {
+  "id": "PO0001",
   "pemasokId": "SUP0001",
-  "estimasiTiba": "2026-10-28",
+  "estimasiTanggalTiba": "2026-10-28",
   "catatan": "Perubahan estimasi dan jumlah pesanan",
-  "createDetailPesananRequest": [
+  "detail": [
     {
       "bahanBakuId": "BAH0001",
       "jumlahDipesan": 60,
@@ -379,6 +382,8 @@ Payload update hanya menerima pemasok, estimasi tiba, catatan, dan detail pesana
   ]
 }
 ```
+
+Payload create dan update juga menerima nama field lama `estimasiTiba` dan `createDetailPesananRequest`. Respons pesanan menampilkan `tanggalPesanan`, `estimasiTanggalTiba`, `namaDapur`, dan `namaPemasok` bersama field sebelumnya.
 
 ### 4.6 Penerimaan barang
 
