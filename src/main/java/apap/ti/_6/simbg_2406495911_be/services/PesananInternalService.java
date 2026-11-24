@@ -98,19 +98,23 @@ public class PesananInternalService {
                             .setScale(0, RoundingMode.HALF_UP)
                             .longValueExact();
             totalNilaiDiterima = Math.addExact(totalNilaiDiterima, nilaiDiterima);
-            detailResponse.add(
-                    new PesananSelesaiResponse.Detail(
-                            detail.getId(), detail.getBahanBaku().getId(),
-                            detail.getBahanBaku().getNama(), jumlahDiterima.doubleValue(),
-                            detail.getHargaSatuan(), nilaiDiterima));
+            detailResponse.add(PesananSelesaiResponse.Detail.builder()
+                    .id(detail.getId())
+                    .bahanBakuId(detail.getBahanBaku().getId())
+                    .namaBahan(detail.getBahanBaku().getNama())
+                    .jumlahDiterima(jumlahDiterima.doubleValue())
+                    .hargaSatuan(detail.getHargaSatuan())
+                    .nilaiDiterima(nilaiDiterima)
+                    .build());
         }
-        return new PesananSelesaiResponse(
-                pesanan.getId(),
-                pesanan.getDapur().getId(),
-                pesanan.getPemasok().toResponse(),
-                pesanan.getTanggalPesan(),
-                pesanan.getStatus(),
-                detailResponse,
-                totalNilaiDiterima);
+        return PesananSelesaiResponse.builder()
+                .id(pesanan.getId())
+                .dapurId(pesanan.getDapur().getId())
+                .pemasok(pesanan.getPemasok().toResponse())
+                .tanggalPesanan(pesanan.getTanggalPesan())
+                .status(pesanan.getStatus())
+                .detail(detailResponse)
+                .totalNilaiDiterima(totalNilaiDiterima)
+                .build();
     }
 }

@@ -35,7 +35,7 @@ class IntegrationClientConfig {
             IntegrationProperties properties) {
         HttpClient httpClient =
                 HttpClient.newBuilder().connectTimeout(properties.connectTimeout()).build();
-        var requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(properties.readTimeout());
 
         String url = endpoint.url().replaceFirst("/+$", "");

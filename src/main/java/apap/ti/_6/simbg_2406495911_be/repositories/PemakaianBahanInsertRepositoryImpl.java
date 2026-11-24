@@ -32,8 +32,11 @@ public class PemakaianBahanInsertRepositoryImpl implements PemakaianBahanInsertR
     }
 
     private String nextId(TipeModel tipe, String sequence) {
-        Number value = (Number) entityManager.createNativeQuery("SELECT nextval('" + sequence + "')")
-                .getSingleResult();
+        Number value =
+                (Number)
+                        entityManager
+                                .createNativeQuery("SELECT nextval('" + sequence + "')")
+                                .getSingleResult();
         return IdFactory.generateId(tipe, value.longValue());
     }
 }

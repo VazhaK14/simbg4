@@ -53,6 +53,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -65,6 +66,7 @@ import java.util.function.Function;
 class MenuSiklusTersediaTests {
     private static final String TANGGAL = "2026-11-24";
     private static final String PATH = "/api/pemakaian/menu-tersedia";
+    private static final String LIST_PATH = "/api/pemakaian";
     private static final String CREATE_PATH = "/api/pemakaian/create";
     private static final String MAPPING = "[{\"sekolahId\":\"SKL0001\",\"namaSekolah\":\"SD Agam\"}]";
     private static final String MENU_BODY = "{\"menuSiklusId\":\"MSK0001\"}";
@@ -241,7 +243,7 @@ class MenuSiklusTersediaTests {
         assertEquals("dapurId=DPR0001", SIMBG3.requests.getFirst().query());
         entityManager.flush();
         entityManager.clear();
-        var saved = pemakaianBahanRepository.findAll().getFirst();
+        PemakaianBahan saved = pemakaianBahanRepository.findAll().getFirst();
         assertEquals(today, saved.getTanggalProduksi());
         assertEquals("akun-uji", saved.getDibuatOleh());
         assertEquals(StatusPemakaian.DRAFT, saved.getStatus());
@@ -258,7 +260,7 @@ class MenuSiklusTersediaTests {
         SIMBG3.reply = request -> ok("dapurId=DPR0001".equals(request.query()) ? MAPPING : "[]");
         SIMBG1.reply = request -> ok("[" + resep(jakartaToday(), "DISETUJUI") + "]");
 
-        var body = "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":40}";
+        String body = "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":40}";
         mockMvc.perform(createRequest("ADMIN", null, body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data[0].jumlahPorsi").value(40))
@@ -313,6 +315,91 @@ class MenuSiklusTersediaTests {
         assertEquals(0, countDetails());
     }
 
+    @Test
+    void listsUsageByProductionDateWithFiltersAndKitchenScope() throws Exception {
+        Dapur first = createDapur("DPR0001");
+        Dapur second = createDapur("DPR0002");
+        saveDaftarPemakaian("PMK0002", first, "2026-11-10", StatusPemakaian.DRAFT);
+        saveDaftarPemakaian("PMK0001", first, "2026-11-30", StatusPemakaian.DIKONFIRMASI);
+        saveDaftarPemakaian("PMK0003", second, "2026-11-20", StatusPemakaian.DIBATALKAN);
+        savePemakaian("PMK0004", first, "MSK0004", StatusPemakaian.DRAFT);
+
+        for (String role : List.of("ADMIN", "KOORDINATOR_BGN")) {
+            mockMvc.perform(listRequest(role, null))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").value(200))
+                    .andExpect(jsonPath("$.message").value("Success"))
+                    .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.contains(
+                            "PMK0001", "PMK0003", "PMK0002", "PMK0004")))
+                    .andExpect(jsonPath("$.data[0].namaDapur").value(first.getNama()))
+                    .andExpect(jsonPath("$.data[0].namaMenu").value("Menu PMK0001"))
+                    .andExpect(jsonPath("$.data[0].tanggalProduksi").value("2026-11-30"))
+                    .andExpect(jsonPath("$.data[0].jumlahPorsi").value(120))
+                    .andExpect(jsonPath("$.data[0].status").value("DIKONFIRMASI"))
+                    .andExpect(jsonPath("$.data[0].namaPembuat").value("Pengguna Uji"));
+        }
+
+        for (String role : List.of("KEPALA_SPPG", "PETUGAS_SPPG", "AHLI_GIZI")) {
+            mockMvc.perform(listRequest(role, "DPR0001").param("dapurId", "DPR0002"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.contains(
+                            "PMK0001", "PMK0002", "PMK0004")));
+        }
+        mockMvc.perform(listRequest("ADMIN", null).param("status", "DRAFT")
+                        .param("tanggalMulai", "2026-11-10").param("tanggalSelesai", "2026-11-10"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.contains("PMK0002")));
+        mockMvc.perform(listRequest("ADMIN", null).param("tanggalMulai", "2026-11-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.contains("PMK0001", "PMK0003")));
+        mockMvc.perform(listRequest("ADMIN", null).param("tanggalSelesai", "2026-11-20"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].id").value(org.hamcrest.Matchers.contains("PMK0003", "PMK0002")));
+        mockMvc.perform(listRequest("AHLI_GIZI", "DPR0001").param("status", "DIBATALKAN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Success"))
+                .andExpect(jsonPath("$.data").isEmpty());
+        assertTrue(SIMBG1.requests.isEmpty());
+        assertTrue(SIMBG3.requests.isEmpty());
+    }
+
+    @Test
+    void usageListRejectsInvalidFiltersAndUsesTheStandardAuthorizationErrors() throws Exception {
+        mockMvc.perform(get(LIST_PATH).contextPath("/api"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").value("Unauthorized. silakan login terlebih dahulu"));
+        mockMvc.perform(get(LIST_PATH).contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer token-tidak-valid"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(listRequest("OPERATOR_SEKOLAH", null))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Anda tidak memiliki akses ke resource ini."));
+        mockMvc.perform(listRequest("KEPALA_SPPG", null))
+                .andExpect(status().isForbidden());
+
+        for (Map<String, String> filter : List.of(
+                Map.of("status", "AKTIF"), Map.of("status", ""), Map.of("tanggalMulai", ""),
+                Map.of("tanggalMulai", "2026-02-30"), Map.of("tanggalSelesai", "2026-11-30T00:00:00"),
+                Map.of("tanggalMulai", "2026-11-30", "tanggalSelesai", "2026-11-01"))) {
+            MockHttpServletRequestBuilder request = listRequest("ADMIN", null);
+            filter.forEach(request::param);
+            mockMvc.perform(request).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400));
+        }
+    }
+
+    private MockHttpServletRequestBuilder listRequest(String role, String dapurId) {
+        return get(LIST_PATH).contextPath("/api")
+                .header(HttpHeaders.AUTHORIZATION, authorization(role, dapurId));
+    }
+
+    private void saveDaftarPemakaian(String id, Dapur dapur, String tanggal, StatusPemakaian status) {
+        pemakaianBahanRepository.save(PemakaianBahan.builder()
+                .id(id).dapur(dapur).menuSiklusId("MSK-" + id).namaMenu("Menu " + id)
+                .tanggalProduksi(LocalDate.parse(tanggal)).jumlahPorsi(120).status(status)
+                .dibuatOleh("akun-uji").namaPembuat("Pengguna Uji").build());
+    }
+
     private MockHttpServletRequestBuilder createRequest(String role, String dapurId, String body) {
         return post(CREATE_PATH).contextPath("/api").contentType(MediaType.APPLICATION_JSON).content(body)
                 .header(HttpHeaders.AUTHORIZATION, authorization(role, dapurId));
@@ -357,12 +444,12 @@ class MenuSiklusTersediaTests {
 
     private String authorization(String role, String dapurId) {
         Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().issuer(jwtIssuer).subject("akun-uji").issuedAt(now)
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder().issuer(jwtIssuer).subject("akun-uji").issuedAt(now)
                 .expiresAt(now.plusSeconds(300)).claim("role", role).claim("nama", "Pengguna Uji");
         if (dapurId != null) {
             claims.claim("dapurId", dapurId);
         }
-        var key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        SecretKeySpec key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
         return "Bearer " + new NimbusJwtEncoder(new ImmutableSecret<>(key)).encode(
                 JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
     }
@@ -420,7 +507,7 @@ class MenuSiklusTersediaTests {
 
         private void handle(HttpExchange exchange) throws IOException {
             try (exchange) {
-                var request = new Request(exchange.getRequestURI().getPath(), exchange.getRequestURI().getQuery(),
+                Request request = new Request(exchange.getRequestURI().getPath(), exchange.getRequestURI().getQuery(),
                         exchange.getRequestMethod(), exchange.getRequestHeaders().getFirst("X-API-KEY"),
                         exchange.getRequestHeaders().getFirst(HttpHeaders.AUTHORIZATION));
                 requests.add(request);

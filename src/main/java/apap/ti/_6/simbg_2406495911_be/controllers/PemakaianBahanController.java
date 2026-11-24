@@ -4,6 +4,9 @@ import apap.ti._6.simbg_2406495911_be.dto.requests.pemakaian.CreatePemakaianBaha
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.pemakaian.MenuSiklusTersediaResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.pemakaian.PemakaianBahanResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.pemakaian.PemakaianBahanSummaryResponse;
+import apap.ti._6.simbg_2406495911_be.enums.pemakaian.StatusPemakaian;
+import apap.ti._6.simbg_2406495911_be.exceptions.pemakaian.InvalidPemakaianRequestException;
 import apap.ti._6.simbg_2406495911_be.services.PemakaianBahanService;
 
 import jakarta.validation.Valid;
@@ -20,17 +23,36 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @RestController
 @RequestMapping("/pemakaian")
 public class PemakaianBahanController {
     public static final String PENCATATAN_ACCESS = "hasAnyRole('ADMIN', 'PETUGAS_SPPG')";
+    private static final Pattern DATE_FORMAT = Pattern.compile("[0-9]{4}-[0-9]{2}-[0-9]{2}");
 
     private final PemakaianBahanService pemakaianBahanService;
 
     public PemakaianBahanController(PemakaianBahanService pemakaianBahanService) {
         this.pemakaianBahanService = pemakaianBahanService;
+    }
+
+    @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG', 'AHLI_GIZI')")
+    public BaseResponse<PemakaianBahanSummaryResponse> findAll(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String tanggalMulai,
+            @RequestParam(required = false) String tanggalSelesai) {
+        List<PemakaianBahanSummaryResponse> daftar = pemakaianBahanService.findAll(
+                parseStatus(status), parseDate(tanggalMulai, "tanggalMulai"),
+                parseDate(tanggalSelesai, "tanggalSelesai"));
+        return BaseResponse.<PemakaianBahanSummaryResponse>builder()
+                .status(HttpStatus.OK.value())
+                .message("Success")
+                .data(daftar)
+                .build();
     }
 
     @GetMapping("/menu-tersedia")
@@ -56,5 +78,30 @@ public class PemakaianBahanController {
                 .message("Pemakaian Bahan Berhasil Dibuat")
                 .data(List.of(pemakaianBahanService.create(request, dapurId)))
                 .build();
+    }
+
+    private StatusPemakaian parseStatus(String status) {
+        if (status == null) {
+            return null;
+        }
+        try {
+            return StatusPemakaian.valueOf(status);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidPemakaianRequestException("Status pemakaian tidak valid");
+        }
+    }
+
+    private LocalDate parseDate(String value, String parameter) {
+        if (value == null) {
+            return null;
+        }
+        if (DATE_FORMAT.matcher(value).matches()) {
+            try {
+                return LocalDate.parse(value);
+            } catch (DateTimeParseException exception) {
+                throw new InvalidPemakaianRequestException(parameter + " harus berupa tanggal yang valid");
+            }
+        }
+        throw new InvalidPemakaianRequestException(parameter + " harus memakai format yyyy-MM-dd");
     }
 }

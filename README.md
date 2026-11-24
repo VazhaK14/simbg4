@@ -519,3 +519,14 @@ Content-Type: application/json
 SIMBG1 menyediakan resep lewat `GET /api/internal/menu-siklus/{id}/kebutuhan-bahan`. SIMBG4 memerlukan `tanggal`, `sekolahId`, dan `status` bersama data resep untuk memvalidasi menu. Kuantitas `jumlahPerPorsiResep` dikalikan dengan jumlah porsi yang diminta. Jika respons juga memberikan kuantitas total `jumlah` untuk resep, total tersebut diskalakan menurut `jumlahPorsi / targetPorsiResep`.
 
 Respons `201` berisi pemakaian `DRAFT` dan detail kebutuhan, stok layak saat ini, serta kekurangan per bahan. Pembuatan draft tidak mengubah stok. Menu tidak ditemukan mendapat `404`. Menu yang belum disetujui, sekolah di luar cakupan dapur, atau pemakaian ganda mendapat `409`. Tanggal lewat atau jumlah porsi tidak positif mendapat `400`. Kegagalan service atau timeout mendapat `503`.
+
+### 4.11 Daftar pemakaian bahan
+
+```http
+GET /api/pemakaian?status=DRAFT&tanggalMulai=2026-11-01&tanggalSelesai=2026-11-30
+Authorization: Bearer <JWT>
+```
+
+Ketiga filter opsional. Status menerima `DRAFT`, `DIKONFIRMASI`, atau `DIBATALKAN`. Batas tanggal produksi bersifat inklusif dan memakai format `yyyy-MM-dd`. Filter invalid mendapat `400`.
+
+`ADMIN` dan `KOORDINATOR_BGN` dapat membaca semua dapur. `KEPALA_SPPG`, `PETUGAS_SPPG`, dan `AHLI_GIZI` melihat dapur sesuai JWT. Hasil diurutkan dari tanggal produksi terbaru. Hasil kosong mendapat `200 Success` dengan `data: []`.
