@@ -8,8 +8,10 @@ import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemasok.InvalidPemasokStateException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemasok.PemasokNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.Pemasok;
+import apap.ti._6.simbg_2406495911_be.models.PesananPembelian;
 import apap.ti._6.simbg_2406495911_be.repositories.PemasokRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PesananPembelianRepository;
+import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 
 import jakarta.transaction.Transactional;
@@ -18,6 +20,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @Transactional
@@ -33,13 +36,13 @@ public class PemasokServiceImpl implements PemasokService {
     }
 
     public List<Pemasok> findAll(String search, Status status) {
-        String normalizedSearch = search == null ? "" : search.trim().toLowerCase();
+        String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
         return this.pemasokRepository.findAll().stream()
                 .filter(pemasok -> status == null || pemasok.getStatus() == status)
                 .filter(
                         pemasok ->
                                 normalizedSearch.isBlank()
-                                        || pemasok.getNama().toLowerCase().contains(normalizedSearch))
+                                        || pemasok.getNama().toLowerCase(Locale.ROOT).contains(normalizedSearch))
                 .sorted(Comparator.comparing(Pemasok::getId))
                 .toList();
     }
@@ -50,17 +53,22 @@ public class PemasokServiceImpl implements PemasokService {
                 .orElseThrow(() -> new PemasokNotFoundException(id));
     }
 
+    public Pemasok findByIdForUpdate(String id) {
+        return pemasokRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new PemasokNotFoundException(id));
+    }
+
     public PemasokDetailResponse getDetail(String id) {
         Pemasok pemasok = findById(id);
+        String dapurId = DapurScope.current().dapurId();
+        List<PesananPembelian> histori = dapurId == null
+                ? pesananPembelianRepository.findAllByPemasokId(id)
+                : pesananPembelianRepository.findAllByPemasokIdAndDapurId(id, dapurId);
         return PemasokDetailResponse.builder()
                 .pemasok(pemasok.toResponse())
                 .historiPesanan(
-                        pesananPembelianRepository.findAllByPemasokId(id).stream()
-                                .sorted(
-                                        Comparator.comparing(
-                                                        apap.ti._6.simbg_2406495911_be.models
-                                                                .PesananPembelian::getTanggalPesan)
-                                                .reversed())
+                        histori.stream()
+                                .sorted(Comparator.comparing(PesananPembelian::getTanggalPesan).reversed())
                                 .map(pesanan -> pesanan.toResponse())
                                 .toList())
                 .build();
@@ -81,7 +89,7 @@ public class PemasokServiceImpl implements PemasokService {
     }
 
     public void updatePemasok(UpdatePemasokRequest request, String id) {
-        Pemasok pemasok = findById(id);
+        Pemasok pemasok = findByIdForUpdate(id);
         pemasok.updatePemasok(
                 request.getNama().trim(),
                 request.getTelepon().trim(),
@@ -90,7 +98,7 @@ public class PemasokServiceImpl implements PemasokService {
     }
 
     public void deactivatePemasok(String id) {
-        Pemasok pemasok = findById(id);
+        Pemasok pemasok = findByIdForUpdate(id);
         if (pemasok.getStatus() == Status.TIDAK_AKTIF) {
             throw new InvalidPemasokStateException("Pemasok sudah berstatus tidak aktif!");
         }

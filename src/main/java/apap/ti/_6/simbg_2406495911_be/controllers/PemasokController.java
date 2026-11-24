@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,34 +22,39 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/pemasok")
 public class PemasokController {
-    private PemasokService pemasokService;
+    public static final String WRITE_ACCESS = "hasAnyRole('ADMIN', 'KEPALA_SPPG')";
+
+    private final PemasokService pemasokService;
 
     public PemasokController(PemasokService pemasokService) {
         this.pemasokService = pemasokService;
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
     public ResponseEntity<BaseResponse<PemasokResponse>> findAll(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) Status status) {
+        List<PemasokResponse> pemasok = pemasokService.findAll(search, status).stream()
+                .map(supplier -> supplier.toResponse())
+                .toList();
         return ResponseEntity.ok(
                 BaseResponse.<PemasokResponse>builder()
                         .status(HttpStatus.OK.value())
-                        .message("Semua Pemasok Ditampilkan")
-                        .data(
-                                this.pemasokService.findAll(search, status).stream()
-                                        .map(dapur -> dapur.toResponse())
-                                        .toList())
+                        .message(pemasok.isEmpty() ? "Success" : "Semua Pemasok Ditampilkan")
+                        .data(pemasok)
                         .build());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
     public ResponseEntity<BaseResponse<PemasokDetailResponse>> findById(
             @PathVariable String id) {
         return ResponseEntity.ok(
@@ -60,6 +66,7 @@ public class PemasokController {
     }
 
     @PostMapping("/create")
+    @PreAuthorize(WRITE_ACCESS)
     public ResponseEntity<BaseResponse<PemasokResponse>> addPemasok(
             @Valid @RequestBody CreatePemasokRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -71,9 +78,13 @@ public class PemasokController {
                                 .build());
     }
 
-    @PutMapping("{id}/update")
+    @PutMapping("/{id}/update")
+    @PreAuthorize(WRITE_ACCESS)
     public ResponseEntity<BaseResponse<Void>> updatePemasok(
             @Valid @RequestBody UpdatePemasokRequest request, @PathVariable String id) {
+        if (request.getId() != null && !id.equals(request.getId())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "ID pemasok pada payload harus sesuai dengan URL");
+        }
         this.pemasokService.updatePemasok(request, id);
         return ResponseEntity.ok(
                 BaseResponse.<Void>builder()
@@ -82,7 +93,8 @@ public class PemasokController {
                         .build());
     }
 
-    @DeleteMapping("{id}/deactivate")
+    @DeleteMapping("/{id}/deactivate")
+    @PreAuthorize(WRITE_ACCESS)
     public ResponseEntity<BaseResponse<Void>> deactivatePemasok(@PathVariable String id) {
         this.pemasokService.deactivatePemasok(id);
         return ResponseEntity.ok(

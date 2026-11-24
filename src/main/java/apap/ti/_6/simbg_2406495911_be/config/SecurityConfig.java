@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.config;
 
+import apap.ti._6.simbg_2406495911_be.controllers.PemasokController;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.exceptions.ResourceAccessDeniedException;
 import apap.ti._6.simbg_2406495911_be.security.DapurScope;
@@ -33,6 +34,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.expression.WebExpressionAuthorizationManager;
 
 import tools.jackson.databind.ObjectMapper;
 
@@ -110,6 +112,7 @@ public class SecurityConfig {
             throws Exception {
         AuthenticationEntryPoint unauthorized = (request, response, exception) ->
                 writeError(response, mapper, HttpStatus.UNAUTHORIZED, UNAUTHORIZED);
+        var pemasokWriteAccess = new WebExpressionAuthorizationManager(PemasokController.WRITE_ACCESS);
         return http
                 .addFilter(webConfig.corsFilter(mapper))
                 .csrf(AbstractHttpConfigurer::disable)
@@ -117,6 +120,9 @@ public class SecurityConfig {
                 .requestCache(AbstractHttpConfigurer::disable)
                 .authorizeHttpRequests(requests -> requests
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // Tolak role yang tidak berwenang sebelum Spring MVC memvalidasi payload.
+                        .requestMatchers(HttpMethod.POST, "/pemasok/create").access(pemasokWriteAccess)
+                        .requestMatchers(HttpMethod.PUT, "/pemasok/{id}/update").access(pemasokWriteAccess)
                         .requestMatchers(HttpMethod.GET, STOCK_READ_PATHS).hasAnyRole(STOCK_READ_ROLES)
                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS).hasAnyRole(STOCK_READ_ROLES)
                         .requestMatchers(HttpMethod.GET, "/**").hasAnyRole(READ_ROLES)

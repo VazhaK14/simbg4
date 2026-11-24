@@ -302,7 +302,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
     }
 
     private Pemasok getActivePemasok(String id) {
-        Pemasok pemasok = pemasokService.findById(id);
+        Pemasok pemasok = pemasokService.findByIdForUpdate(id);
         if (pemasok.getStatus() != Status.AKTIF) {
             throw new InvalidPesananStateException("Pemasok harus berstatus aktif!");
         }

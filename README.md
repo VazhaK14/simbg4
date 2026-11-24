@@ -301,6 +301,8 @@ GET /bahan?status=AKTIF
 | `PUT`    | `/pemasok/{id}/update`     | Mengubah data pemasok.                                                                              |
 | `DELETE` | `/pemasok/{id}/deactivate` | Menonaktifkan pemasok tanpa menghapus histori.                                                      |
 
+`ADMIN`, `KOORDINATOR_BGN`, `KEPALA_SPPG`, dan `PETUGAS_SPPG` dapat membaca pemasok. `ADMIN` dan `KEPALA_SPPG` dapat membuat, mengubah, dan menonaktifkan pemasok. Pada detail pemasok, `KEPALA_SPPG` dan `PETUGAS_SPPG` hanya melihat histori pesanan dari dapur sendiri.
+
 Contoh penggunaan filter daftar pemasok:
 
 ```text
@@ -319,6 +321,8 @@ Payload create dan update pemasok:
 ```
 
 `nama`, `telepon`, dan `alamat` wajib diisi. `email` bersifat opsional, tetapi harus memiliki format email yang valid jika diisi.
+
+Untuk update, `id` boleh disertakan di payload dan harus sama dengan ID di URL. Data pemasok `TIDAK_AKTIF` tetap bisa diubah. Pesanan lama tetap bisa diterima atau ditutup setelah pemasok dinonaktifkan.
 
 ### 4.5 Pesanan pembelian
 
