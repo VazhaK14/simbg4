@@ -4,6 +4,7 @@ import apap.ti._6.simbg_2406495911_be.exceptions.dapur.DapurNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
 import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.repositories.DapurRepository;
+import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 
 import jakarta.transaction.Transactional;
 
@@ -21,7 +22,11 @@ public class DapurServiceImpl implements DapurService {
     }
 
     public List<Dapur> findAll(Status status) {
-        return this.dapurRepository.findAll().stream()
+        String dapurId = DapurScope.current().dapurId();
+        List<Dapur> daftarDapur = dapurId == null
+                ? dapurRepository.findAll()
+                : dapurRepository.findById(dapurId).stream().toList();
+        return daftarDapur.stream()
                 .filter(dapur -> status == null || dapur.getStatus() == status)
                 .toList();
     }

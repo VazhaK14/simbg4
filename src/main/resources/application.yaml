@@ -25,6 +25,10 @@ server:
     context-path: /api
 
 app:
+  internal-api-key: ${INTERNAL_API_KEY:}
+  jwt:
+    secret: ${JWT_SECRET:}
+    issuer: ${JWT_ISSUER:http://localhost:8080}
   seed:
     enabled: true
   cors:

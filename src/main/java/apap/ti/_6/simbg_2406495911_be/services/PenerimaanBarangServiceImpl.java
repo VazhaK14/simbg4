@@ -25,6 +25,7 @@ import apap.ti._6.simbg_2406495911_be.repositories.DetailPesananPembelianReposit
 import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PenerimaanBarangRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PesananPembelianRepository;
+import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
 
@@ -66,7 +67,15 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
     @Override
     public List<PenerimaanBarangResponse> findAll(
             String pemasokId, String dapurId, LocalDate tanggalMulai, LocalDate tanggalSelesai) {
-        return penerimaanBarangRepository.findAll().stream()
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return List.of();
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        List<PenerimaanBarang> daftarPenerimaan = effectiveDapurId == null
+                ? penerimaanBarangRepository.findAll()
+                : penerimaanBarangRepository.findAllByPesanan_DapurId(effectiveDapurId);
+        return daftarPenerimaan.stream()
                 .filter(
                         penerimaan ->
                                 pemasokId == null
@@ -75,14 +84,6 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
                                                 .getPemasok()
                                                 .getId()
                                                 .equals(pemasokId))
-                .filter(
-                        penerimaan ->
-                                dapurId == null
-                                        || penerimaan
-                                                .getPesanan()
-                                                .getDapur()
-                                                .getId()
-                                                .equals(dapurId))
                 .filter(
                         penerimaan ->
                                 tanggalMulai == null
@@ -104,9 +105,9 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
 
     @Override
     public List<PenerimaanBarangResponse> findAllByPesananId(String pesananId) {
-        if (!pesananPembelianRepository.existsById(pesananId)) {
-            throw new PesananPembelianNotFoundException(pesananId);
-        }
+        PesananPembelian pesanan = pesananPembelianRepository.findById(pesananId)
+                .orElseThrow(() -> new PesananPembelianNotFoundException(pesananId));
+        DapurScope.current().requireAccess(pesanan.getDapur().getId());
         return penerimaanBarangRepository.findAllByPesananId(pesananId).stream()
                 .sorted(Comparator.comparing(PenerimaanBarang::getTanggalTerima).reversed())
                 .map(this::toResponse)
@@ -115,9 +116,11 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
 
     @Override
     public PenerimaanBarang findById(String id) {
-        return penerimaanBarangRepository
+        PenerimaanBarang penerimaan = penerimaanBarangRepository
                 .findById(id)
                 .orElseThrow(() -> new PenerimaanBarangNotFoundException(id));
+        DapurScope.current().requireAccess(penerimaan.getPesanan().getDapur().getId());
+        return penerimaan;
     }
 
     @Override
@@ -142,6 +145,7 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
                                 () ->
                                         new PesananPembelianNotFoundException(
                                                 request.getPesananId()));
+        DapurScope.current().requireAccess(pesanan.getDapur().getId());
         if (pesanan.getStatus() != StatusPesanan.DIPESAN
                 && pesanan.getStatus() != StatusPesanan.SEBAGIAN_DITERIMA) {
             throw new InvalidPesananStateException(

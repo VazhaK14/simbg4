@@ -11,6 +11,7 @@ import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
 import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
+import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
 
@@ -40,19 +41,26 @@ public class MutasiStokServiceImpl implements MutasiStokService {
     }
 
     public List<MutasiStok> findAll() {
-        return mutasiStokRepository.findAll().stream()
+        String dapurId = DapurScope.current().dapurId();
+        List<MutasiStok> mutasi = dapurId == null
+                ? mutasiStokRepository.findAll()
+                : mutasiStokRepository.findAllByBatchPersediaan_DapurId(dapurId);
+        return mutasi.stream()
                 .sorted(Comparator.comparing(MutasiStok::getTanggalMutasi).reversed())
                 .toList();
     }
 
     public MutasiStok findById(String id) {
-        return mutasiStokRepository
+        MutasiStok mutasi = mutasiStokRepository
                 .findById(id)
                 .orElseThrow(() -> new MutasiStokNotFoundException(id));
+        DapurScope.current().requireAccess(mutasi.getBatchPersediaan().getDapur().getId());
+        return mutasi;
     }
 
     public MutasiStok createPenyesuaianStok(CreatePenyesuaianStokRequest request) {
         BatchPersediaan batch = findBatchForUpdate(request.getBatchId());
+        DapurScope.current().requireAccess(request.getDapurId());
         if (!batch.getDapur().getId().equals(request.getDapurId())
                 || !batch.getBahanBaku().getId().equals(request.getBahanId())) {
             throw new InvalidMutasiStokStateException(
@@ -127,8 +135,10 @@ public class MutasiStokServiceImpl implements MutasiStokService {
     }
 
     private BatchPersediaan findBatchForUpdate(String id) {
-        return batchPersediaanRepository
+        BatchPersediaan batch = batchPersediaanRepository
                 .findByIdForUpdate(id)
                 .orElseThrow(() -> new BatchPersediaanNotFoundException(id));
+        DapurScope.current().requireAccess(batch.getDapur().getId());
+        return batch;
     }
 }

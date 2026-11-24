@@ -128,7 +128,10 @@ DB_URL=jdbc:postgresql://localhost:15432/simbg
 DB_USERNAME=simbg
 DB_PASSWORD=simbg
 CORS_ALLOWED_ORIGINS=http://localhost:5173
+JWT_ISSUER=http://localhost:8080
 ```
+
+Isi `JWT_SECRET` dengan nilai yang sama seperti di Profile. Untuk pengujian lokal, pakai nilai dari `../mock-profile/.env`. SIMBG4 memerlukan secret minimal 32 byte saat startup.
 
 Keterangan variabel:
 
@@ -191,16 +194,20 @@ Windows:
 .\gradlew.bat bootRun
 ```
 
-Backend tersedia pada `http://localhost:8080`. Pada startup pertama, Hibernate membuat atau memperbarui schema karena `ddl-auto` bernilai `update`. `DataSeeder` mengisi data contoh hanya jika tabel utama masih kosong.
+Backend tersedia pada `http://localhost:8084/api`. Pada startup pertama, Hibernate membuat atau memperbarui schema karena `ddl-auto` bernilai `update`. `DataSeeder` mengisi data contoh hanya jika tabel utama masih kosong.
 
-Verifikasi aplikasi:
+Ambil JWT dari `data[0].token` pada respons login Profile, lalu pakai sebagai Bearer token:
 
 ```bash
-curl http://localhost:8080/actuator/health
-curl http://localhost:8080/
+TOKEN='<JWT dari Profile>'
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8084/api/dapur
 ```
 
-Response health check yang berhasil akan memiliki status `UP`.
+Untuk menetapkan izin role khusus pada method controller, tambahkan anotasi seperti `@PreAuthorize("hasRole('ADMIN')")`. Method tanpa anotasi menerima JWT yang lolos aturan global, dengan cakupan dapur tetap diperiksa oleh service.
+
+Aturan global membatasi `KOORDINATOR_BGN` ke operasi baca dan `AHLI_GIZI` ke operasi baca persediaan atau pemakaian. Izin khusus tiap endpoint mengikuti anotasinya.
+
+Isi `INTERNAL_API_KEY` di `.env` dengan key yang sama di SIMBG4 dan layanan pemanggil. Endpoint internal memakai header `X-API-KEY`. Ketika key kosong, SIMBG4 menolak semua request internal.
 
 Untuk menghentikan database:
 
@@ -215,8 +222,18 @@ Gunakan `docker compose down -v` hanya jika ingin menghapus seluruh data Postgre
 Base URL lokal:
 
 ```text
-http://localhost:8080
+http://localhost:8084/api
 ```
+
+### Endpoint internal
+
+| Method | Path relatif | Parameter |
+| ------ | ------------ | --------- |
+| `GET` | `/internal/persediaan` | `dapurId` wajib, `bahanBakuId` opsional |
+| `GET` | `/internal/pesanan` | `dapurId`, `tanggalMulai`, dan `tanggalSelesai` opsional |
+| `GET` | `/internal/pesanan/{id}` | ID pesanan berstatus `SELESAI` atau `DITUTUP` |
+
+Rentang tanggal pesanan inklusif dengan format `YYYY-MM-DD`. Nilai diterima dihitung per detail dari jumlah yang benar-benar diterima dikali harga satuan, lalu dibulatkan ke rupiah terdekat dengan `HALF_UP` sebelum dijumlahkan.
 
 Postman collection tersedia di `docs/SIMBG 4 API Documentation.postman_collection.json` pada workspace project. Atur collection variable `BASE_URL` menjadi base URL di atas.
 

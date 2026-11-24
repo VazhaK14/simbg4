@@ -13,4 +13,6 @@ public interface MutasiStokRepository extends JpaRepository<MutasiStok, String> 
     public Optional<MutasiStok> findTopByOrderByIdDesc();
 
     public List<MutasiStok> findAllByBatchPersediaanIdIn(List<String> batchIds);
+
+    public List<MutasiStok> findAllByBatchPersediaan_DapurId(String dapurId);
 }

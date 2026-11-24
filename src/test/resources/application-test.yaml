@@ -13,5 +13,9 @@ spring:
       enabled: false
 
 app:
+  internal-api-key: simbg4-test-internal-key
+  jwt:
+    secret: test-only-secret-for-simbg4-at-least-32-bytes
+    issuer: http://localhost:8080
   seed:
     enabled: false

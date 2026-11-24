@@ -21,7 +21,6 @@ import java.util.List;
 @NoArgsConstructor
 @AllArgsConstructor
 public class CreatePesananRequest {
-    @NotBlank(message = "Dapur tidak boleh kosong")
     private String dapurId;
 
     @NotBlank(message = "Pemasok tidak boleh kosong")

@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -46,19 +48,38 @@ import apap.ti._6.simbg_2406495911_be.services.PesananPembelianService;
 import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
 
+import com.nimbusds.jose.jwk.source.ImmutableSecret;
+
 import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestComponent;
+import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.jwt.JwsHeader;
+import org.springframework.security.oauth2.jwt.JwtClaimsSet;
+import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
+import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 import tools.jackson.databind.ObjectMapper;
 
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -67,6 +88,7 @@ import java.util.List;
 @ActiveProfiles("test")
 @Transactional
 @AutoConfigureMockMvc
+@Import(SimbgBusinessFlowTests.MethodSecurityTestConfig.class)
 class SimbgBusinessFlowTests {
     @Autowired private MockMvc mockMvc;
     @Autowired private ObjectMapper objectMapper;
@@ -81,14 +103,19 @@ class SimbgBusinessFlowTests {
     @Autowired private PenerimaanBarangService penerimaanBarangService;
     @Autowired private BatchPersediaanService batchPersediaanService;
     @Autowired private MutasiStokService mutasiStokService;
+    @Value("${app.jwt.secret}") private String jwtSecret;
+    @Value("${app.jwt.issuer}") private String jwtIssuer;
+    @Value("${app.internal-api-key}") private String internalApiKey;
 
     private Dapur dapur;
     private Pemasok pemasok;
     private BahanBaku beras;
     private BahanBaku telur;
+    private String adminAuthorization;
 
     @BeforeEach
     void setUp() {
+        adminAuthorization = authorization("ADMIN", null);
         dapur =
                 dapurRepository.save(
                         Dapur.builder()
@@ -149,7 +176,8 @@ class SimbgBusinessFlowTests {
                 """.formatted(dapur.getId(), pemasok.getId(), beras.getId(), telur.getId());
 
         var response = mockMvc.perform(
-                        post("/pesanan/create").contentType("application/json").content(request))
+                        post("/pesanan/create").header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                                .contentType("application/json").content(request))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$.data[0].status").value("DIPESAN"))
@@ -178,6 +206,7 @@ class SimbgBusinessFlowTests {
 
         for (CreatePesananRequest request : List.of(invalidDate, subtotalOverflow, totalOverflow)) {
             mockMvc.perform(post("/pesanan/create")
+                            .header(HttpHeaders.AUTHORIZATION, adminAuthorization)
                             .contentType("application/json")
                             .content(objectMapper.writeValueAsString(request)))
                     .andExpect(status().isBadRequest())
@@ -401,6 +430,7 @@ class SimbgBusinessFlowTests {
                         .build();
         mockMvc.perform(
                         post("/pemasok/create")
+                                .header(HttpHeaders.AUTHORIZATION, adminAuthorization)
                                 .contentType("application/json")
                                 .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
@@ -422,14 +452,15 @@ class SimbgBusinessFlowTests {
                   ]
                 }
                 """;
-        mockMvc.perform(post("/pesanan/create").contentType("application/json").content(request))
+        mockMvc.perform(post("/pesanan/create").header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                        .contentType("application/json").content(request))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400));
     }
 
     @Test
     void homeEndpointReturnsRequiredStatisticsAndJakartaOffset() throws Exception {
-        mockMvc.perform(get("/"))
+        mockMvc.perform(get("/").header(HttpHeaders.AUTHORIZATION, adminAuthorization))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value(200))
                 .andExpect(
@@ -440,6 +471,270 @@ class SimbgBusinessFlowTests {
                 .andExpect(jsonPath("$.data[0].jumlahPenerimaanHariIni").isNumber())
                 .andExpect(jsonPath("$.data[0].jumlahBatchMendekatiKadaluarsa").isNumber())
                 .andExpect(jsonPath("$.data[0].jumlahBatchKadaluarsa").isNumber());
+    }
+
+    @Test
+    void rejectsMissingExpiredAndUntrustedJwt() throws Exception {
+        mockMvc.perform(get("/api/dapur").contextPath("/api"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.message").value("Unauthorized. silakan login terlebih dahulu"))
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.data").isEmpty());
+
+        Instant now = Instant.now();
+        for (String header : List.of(
+                "Bearer invalid",
+                authorization("ADMIN", null, jwtIssuer, jwtSecret, now.minusSeconds(10)),
+                authorization("ADMIN", null, "http://localhost:8081", jwtSecret, now.plusSeconds(60)),
+                authorization("ADMIN", null, jwtIssuer, jwtSecret + "-wrong", now.plusSeconds(60)))) {
+            mockMvc.perform(get("/dapur").header(HttpHeaders.AUTHORIZATION, header))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.status").value(401));
+        }
+        mockMvc.perform(options("/dapur")
+                        .header(HttpHeaders.ORIGIN, "http://localhost:5173")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_HEADERS, "Authorization"))
+                .andExpect(status().isOk());
+        mockMvc.perform(options("/dapur")
+                        .header(HttpHeaders.ORIGIN, "http://invalid.example")
+                        .header(HttpHeaders.ACCESS_CONTROL_REQUEST_METHOD, "GET"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void globalAndMethodSecurityEnforceTheirOwnAccessRules() throws Exception {
+        String petugas = authorization("PETUGAS_SPPG", dapur.getId());
+        mockMvc.perform(get("/dapur").header(HttpHeaders.AUTHORIZATION, petugas))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].id").value(dapur.getId()));
+
+        for (String header : List.of(
+                authorization("OPERATOR_SEKOLAH", null),
+                authorization("PETUGAS_SPPG", null),
+                authorization("UNRECOGNIZED", null))) {
+            mockMvc.perform(get("/dapur").header(HttpHeaders.AUTHORIZATION, header))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403));
+        }
+        mockMvc.perform(get("/test-admin").header(HttpHeaders.AUTHORIZATION, petugas))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Anda tidak memiliki akses ke resource ini."))
+                .andExpect(jsonPath("$.timestamp").isString())
+                .andExpect(jsonPath("$.data").isEmpty());
+        mockMvc.perform(get("/test-admin").header(HttpHeaders.AUTHORIZATION, adminAuthorization))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void globalReaderRolesCannotPerformWrites() throws Exception {
+        String coordinator = authorization("KOORDINATOR_BGN", null);
+        String ahliGizi = authorization("AHLI_GIZI", dapur.getId());
+        mockMvc.perform(get("/pesanan").header(HttpHeaders.AUTHORIZATION, coordinator))
+                .andExpect(status().isOk());
+        for (String reader : List.of(coordinator, ahliGizi)) {
+            mockMvc.perform(post("/pemasok/create").header(HttpHeaders.AUTHORIZATION, reader))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.status").value(403))
+                    .andExpect(jsonPath("$.message").value("Anda tidak memiliki akses ke resource ini."));
+        }
+        mockMvc.perform(get("/persediaan").header(HttpHeaders.AUTHORIZATION, ahliGizi))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/pesanan").header(HttpHeaders.AUTHORIZATION, ahliGizi))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void internalEndpointsUseAnApiKeyAndExcludeExpiredStock() throws Exception {
+        String path = "/api/internal/persediaan";
+        for (var request : List.of(
+                get(path), get(path).header("X-API-KEY", "invalid"),
+                get(path).header(HttpHeaders.AUTHORIZATION, adminAuthorization))) {
+            mockMvc.perform(request.contextPath("/api"))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.status").value(401))
+                    .andExpect(jsonPath("$.message").value("Unauthorized"))
+                    .andExpect(jsonPath("$.timestamp").isString())
+                    .andExpect(jsonPath("$.data").isEmpty());
+        }
+        mockMvc.perform(get(path).contextPath("/api").header("X-API-KEY", internalApiKey))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").value("Parameter dapurId wajib diisi"));
+        mockMvc.perform(get("/api/persediaan").contextPath("/api")
+                        .header("X-API-KEY", internalApiKey))
+                .andExpect(status().isUnauthorized());
+
+        PesananPembelian pesanan = createPesanan(10, 10);
+        var berasDetail = getDetails(pesanan).stream()
+                .filter(detail -> detail.getBahanBaku().getId().equals(beras.getId()))
+                .findFirst().orElseThrow();
+        LocalDate today = LocalDate.now();
+        for (var detail : List.of(received(berasDetail, 4, today),
+                received(berasDetail, 3, today.plusDays(5)),
+                received(berasDetail, 2, today.plusDays(10)))) {
+            receive(pesanan, LocalDateTime.now().minusSeconds(1), List.of(detail));
+        }
+        mockMvc.perform(get(path).contextPath("/api")
+                        .header("X-API-KEY", internalApiKey)
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer invalid")
+                        .param("dapurId", dapur.getId()).param("bahanBakuId", beras.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.message").value("Success"))
+                .andExpect(jsonPath("$.data[0].bahanBakuId").value(beras.getId()))
+                .andExpect(jsonPath("$.data[0].stokLayak").value(5.0))
+                .andExpect(jsonPath("$.data[0].kondisiStok").value("AMAN"));
+        mockMvc.perform(get(path).contextPath("/api").header("X-API-KEY", internalApiKey)
+                        .param("dapurId", dapur.getId()).param("bahanBakuId", telur.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void internalOrderEndpointsReturnOnlyFinalOrdersAndValueActualReceipts() throws Exception {
+        var order = pesananPembelianService.createPesanan(
+                basePesananRequest(List.of(detail(beras.getId(), 10, 101))));
+        var detail = getDetails(order).getFirst();
+        for (double receivedQuantity : List.of(2.25, 3.25)) {
+            receive(order, LocalDateTime.now().minusSeconds(1),
+                    List.of(received(detail, receivedQuantity, LocalDate.now().plusDays(10))));
+        }
+        pesananPembelianService.closePesanan(order.getId());
+        var complete = pesananPembelianService.createPesanan(
+                basePesananRequest(List.of(detail(telur.getId(), 1, 25))));
+        receive(complete, LocalDateTime.now().minusSeconds(1),
+                List.of(received(getDetails(complete).getFirst(), 1, LocalDate.now().plusDays(10))));
+        var open = createPesanan(10, 10);
+        String path = "/api/internal/pesanan";
+
+        mockMvc.perform(get(path).contextPath("/api").header("X-API-KEY", internalApiKey)
+                        .param("dapurId", dapur.getId()).param("tanggalMulai", order.getTanggalPesan().toString())
+                        .param("tanggalSelesai", order.getTanggalPesan().toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(2));
+        mockMvc.perform(get(path + "/{id}", order.getId()).contextPath("/api")
+                        .header("X-API-KEY", internalApiKey))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].status").value("DITUTUP"))
+                .andExpect(jsonPath("$.data[0].detail[0].jumlahDiterima").value(5.5))
+                .andExpect(jsonPath("$.data[0].detail[0].nilaiDiterima").value(556))
+                .andExpect(jsonPath("$.data[0].totalNilaiDiterima").value(556));
+        mockMvc.perform(get(path + "/{id}", open.getId()).contextPath("/api")
+                        .header("X-API-KEY", internalApiKey))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404));
+        mockMvc.perform(get(path).contextPath("/api").header("X-API-KEY", internalApiKey)
+                        .param("tanggalMulai", order.getTanggalPesan().plusDays(1).toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+    }
+
+    @Test
+    void scopesOrdersAndRelatedDataToTheJwtKitchen() throws Exception {
+        String kitchenTwo = "DPR0002";
+        dapurRepository.save(Dapur.builder().id(kitchenTwo).nama("SPPG Lain")
+                .lokasi("Depok").status(Status.AKTIF).build());
+        String petugas = authorization("PETUGAS_SPPG", dapur.getId());
+        String otherPetugas = authorization("PETUGAS_SPPG", kitchenTwo);
+        var request = basePesananRequest(List.of(detail(beras.getId(), 10, 100)));
+        request.setDapurId(null);
+        mockMvc.perform(post("/pesanan/create").header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                        .contentType("application/json").content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/pesanan/create").header(HttpHeaders.AUTHORIZATION, petugas)
+                        .contentType("application/json").content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data[0].dapur.id").value(dapur.getId()));
+        request.setDapurId(kitchenTwo);
+        mockMvc.perform(post("/pesanan/create").header(HttpHeaders.AUTHORIZATION, petugas)
+                        .contentType("application/json").content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data[0].dapur.id").value(dapur.getId()));
+        var orderResponse = mockMvc.perform(post("/pesanan/create")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                        .contentType("application/json").content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data[0].dapur.id").value(kitchenTwo))
+                .andReturn().getResponse();
+        String otherOrderId = objectMapper.readTree(orderResponse.getContentAsString())
+                .path("data").get(0).path("id").asText();
+
+        PesananPembelian otherOrder = pesananPembelianService.findById(otherOrderId);
+        receive(otherOrder, LocalDateTime.now().minusSeconds(1),
+                List.of(received(getDetails(otherOrder).getFirst(), 2, LocalDate.now().plusDays(1))));
+        String otherReceiptId = penerimaanBarangService.findAllByPesananId(otherOrderId).getFirst().getId();
+        String otherBatchId = batchPersediaanRepository.findAllByDapurId(kitchenTwo).getFirst().getId();
+
+        mockMvc.perform(get("/pesanan").header(HttpHeaders.AUTHORIZATION, petugas))
+                .andExpect(jsonPath("$.data.length()").value(2));
+        for (String path : List.of("/pesanan?dapurId=" + kitchenTwo, "/penerimaan", "/persediaan",
+                "/persediaan/masa-simpan", "/mutasi")) {
+            mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, petugas))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data").isEmpty());
+        }
+        mockMvc.perform(get("/pesanan/pemasok/{id}", pemasok.getId())
+                        .header(HttpHeaders.AUTHORIZATION, petugas))
+                .andExpect(jsonPath("$.data.length()").value(2));
+        for (String path : List.of("/pesanan/" + otherOrderId, "/penerimaan/" + otherReceiptId,
+                "/penerimaan/pesanan/" + otherOrderId, "/persediaan/" + kitchenTwo + "/" + beras.getId(),
+                "/persediaan/batch/" + otherBatchId + "/expired")) {
+            mockMvc.perform(get(path).header(HttpHeaders.AUTHORIZATION, petugas))
+                    .andExpect(status().isForbidden());
+        }
+        mockMvc.perform(delete("/pesanan/{id}/cancel", otherOrderId)
+                        .header(HttpHeaders.AUTHORIZATION, petugas))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/pesanan/{id}", otherOrderId).header(HttpHeaders.AUTHORIZATION, otherPetugas))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/").header(HttpHeaders.AUTHORIZATION, petugas))
+                .andExpect(jsonPath("$.data[0].jumlahPesananBerjalan").value(2))
+                .andExpect(jsonPath("$.data[0].jumlahPemasokAktif").value(1));
+        mockMvc.perform(get("/").header(HttpHeaders.AUTHORIZATION, otherPetugas))
+                .andExpect(jsonPath("$.data[0].jumlahPesananBerjalan").value(1))
+                .andExpect(jsonPath("$.data[0].jumlahPemasokAktif").value(1));
+    }
+
+    private String authorization(String role, String dapurId) {
+        return authorization(role, dapurId, jwtIssuer, jwtSecret, Instant.now().plusSeconds(300));
+    }
+
+    private String authorization(String role, String dapurId, String issuer, String secret, Instant expires) {
+        var claims = JwtClaimsSet.builder()
+                .issuer(issuer)
+                .subject("akun-uji")
+                .issuedAt(expires.minusSeconds(600))
+                .expiresAt(expires)
+                .claim("nama", "Pengguna Uji")
+                .claim("role", role);
+        if (dapurId != null) {
+            claims.claim("dapurId", dapurId);
+        }
+        var key = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        var encoder = new NimbusJwtEncoder(new ImmutableSecret<>(key));
+        return "Bearer " + encoder.encode(JwtEncoderParameters.from(
+                JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
+    }
+
+    @TestConfiguration
+    static class MethodSecurityTestConfig {
+        @Bean
+        MethodSecurityTestController methodSecurityTestController() {
+            return new MethodSecurityTestController();
+        }
+    }
+
+    @TestComponent
+    @RestController
+    static class MethodSecurityTestController {
+        @GetMapping("/test-admin")
+        @PreAuthorize("hasRole('ADMIN')")
+        public String admin() {
+            return "admin";
+        }
     }
 
     private BahanBaku saveBahan(String id, String nama, Satuan satuan, Status status) {

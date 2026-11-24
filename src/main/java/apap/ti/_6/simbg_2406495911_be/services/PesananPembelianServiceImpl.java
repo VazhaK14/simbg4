@@ -9,13 +9,13 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.pesananpembelian.PesananDeta
 import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
+import apap.ti._6.simbg_2406495911_be.exceptions.ResourceAccessDeniedException;
 import apap.ti._6.simbg_2406495911_be.exceptions.bahanbaku.BahanBakuNotFoundException;
 import apap.ti._6.simbg_2406495911_be.exceptions.dapur.DapurNotFoundException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemasok.PemasokNotFoundException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananFilterException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananRequestException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananStateException;
-import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananAccessDeniedException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananPembelianNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
@@ -28,6 +28,8 @@ import apap.ti._6.simbg_2406495911_be.repositories.DetailPenerimaanBarangReposit
 import apap.ti._6.simbg_2406495911_be.repositories.DetailPesananPembelianRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PenerimaanBarangRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PesananPembelianRepository;
+import apap.ti._6.simbg_2406495911_be.security.DapurScope;
+import apap.ti._6.simbg_2406495911_be.security.UserRole;
 import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 
 import org.springframework.stereotype.Service;
@@ -77,10 +79,17 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
             LocalDate tanggalSelesai) {
 
         validateFilter(dapurId, pemasokId, tanggalMulai, tanggalSelesai);
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return List.of();
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        List<PesananPembelian> daftarPesanan = effectiveDapurId == null
+                ? pesananPembelianRepository.findAll()
+                : pesananPembelianRepository.findAllByDapurId(effectiveDapurId);
         String normalizedSearch = search == null ? "" : search.trim().toLowerCase();
-        return pesananPembelianRepository.findAll().stream()
+        return daftarPesanan.stream()
                 .filter(pesanan -> status == null || pesanan.getStatus() == status)
-                .filter(pesanan -> dapurId == null || pesanan.getDapur().getId().equals(dapurId))
                 .filter(
                         pesanan ->
                                 pemasokId == null || pesanan.getPemasok().getId().equals(pemasokId))
@@ -130,7 +139,11 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
     @Transactional(readOnly = true)
     public List<PesananPembelian> findAllByPemasokId(String pemasokId) {
         pemasokService.findById(pemasokId);
-        return pesananPembelianRepository.findAllByPemasokId(pemasokId).stream()
+        String dapurId = DapurScope.current().dapurId();
+        List<PesananPembelian> pesanan = dapurId == null
+                ? pesananPembelianRepository.findAllByPemasokId(pemasokId)
+                : pesananPembelianRepository.findAllByPemasokIdAndDapurId(pemasokId, dapurId);
+        return pesanan.stream()
                 .sorted(Comparator.comparing(PesananPembelian::getTanggalPesan).reversed())
                 .toList();
     }
@@ -138,16 +151,17 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
     @Override
     @Transactional(readOnly = true)
     public PesananPembelian findById(String id) {
-        return pesananPembelianRepository
+        PesananPembelian pesanan = pesananPembelianRepository
                 .findById(id)
                 .orElseThrow(() -> new PesananPembelianNotFoundException(id));
+        DapurScope.current().requireAccess(pesanan.getDapur().getId());
+        return pesanan;
     }
 
     @Override
     @Transactional(readOnly = true)
     public PesananDetailResponse getDetailPesanan(String id) {
         PesananPembelian pesanan = findById(id);
-        validatePesananAccess(pesanan, "DUMMY", "DUMMY");
         List<DetailPesananPembelianResponse> detailResponses =
                 detailPesananPembelianRepository.findAllByPesananId(id).stream()
                         .map(this::toDetailResponse)
@@ -163,15 +177,6 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
                 .detailPesanan(detailResponses)
                 .penerimaan(penerimaanResponses)
                 .build();
-    }
-
-    private void validatePesananAccess(PesananPembelian pesanan, String role, String dapurId) {
-        if ("KEPALA_SPPG".equals(role) || "PETUGAS_SPPG".equals(role)) {
-
-            if (dapurId == null || !pesanan.getDapur().getId().equals(dapurId)) {
-                throw new PesananAccessDeniedException();
-            }
-        }
     }
 
     @Override
@@ -197,6 +202,14 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
 
     @Override
     public PesananPembelian createPesanan(CreatePesananRequest request) {
+        DapurScope scope = DapurScope.current();
+        if (scope.role() != null && scope.role() != UserRole.ADMIN && scope.dapurId() == null) {
+            throw new ResourceAccessDeniedException();
+        }
+        String dapurId = scope.dapurId() == null ? request.getDapurId() : scope.dapurId();
+        if (dapurId == null || dapurId.isBlank()) {
+            throw new InvalidPesananRequestException("Dapur tidak boleh kosong");
+        }
         if (request.getEstimasiTiba().isBefore(request.getTanggalPesanan())) {
             throw new InvalidPesananRequestException(
                     "Estimasi tanggal tiba tidak boleh lebih awal daripada tanggal pesanan!");
@@ -208,7 +221,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         try {
             validateDetails(details);
             pemasok = getActivePemasok(request.getPemasokId());
-            dapur = dapurService.findById(request.getDapurId());
+            dapur = dapurService.findById(dapurId);
         } catch (InvalidPesananStateException | BahanBakuNotFoundException
                 | PemasokNotFoundException | DapurNotFoundException exception) {
             throw new InvalidPesananRequestException(exception.getMessage());
@@ -281,9 +294,11 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
     }
 
     private PesananPembelian findForUpdate(String id) {
-        return pesananPembelianRepository
+        PesananPembelian pesanan = pesananPembelianRepository
                 .findByIdForUpdate(id)
                 .orElseThrow(() -> new PesananPembelianNotFoundException(id));
+        DapurScope.current().requireAccess(pesanan.getDapur().getId());
+        return pesanan;
     }
 
     private Pemasok getActivePemasok(String id) {

@@ -19,6 +19,8 @@ import java.util.Optional;
 @Repository
 public interface BatchPersediaanRepository extends JpaRepository<BatchPersediaan, String> {
 
+    public List<BatchPersediaan> findAllByDapurId(String dapurId);
+
     public List<BatchPersediaan> findAllByDapurIdAndBahanBakuId(String dapurId, String bahanBakuId);
 
     @Modifying

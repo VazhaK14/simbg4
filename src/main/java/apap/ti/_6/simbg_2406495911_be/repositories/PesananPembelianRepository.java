@@ -23,9 +23,18 @@ public interface PesananPembelianRepository extends JpaRepository<PesananPembeli
 
     public List<PesananPembelian> findAllByPemasokId(String pemasokId);
 
+    public List<PesananPembelian> findAllByDapurId(String dapurId);
+
+    public List<PesananPembelian> findAllByStatusInOrderByTanggalPesanDescIdDesc(
+            List<StatusPesanan> statuses);
+
+    public List<PesananPembelian> findAllByPemasokIdAndDapurId(String pemasokId, String dapurId);
+
     public Optional<PesananPembelian> findTopByOrderByIdDesc();
 
     public long countByStatusIn(List<StatusPesanan> status);
+
+    public long countByDapurIdAndStatusIn(String dapurId, List<StatusPesanan> status);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT p FROM PesananPembelian p WHERE p.id = :id")

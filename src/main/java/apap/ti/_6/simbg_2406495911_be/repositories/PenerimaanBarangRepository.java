@@ -16,6 +16,8 @@ public interface PenerimaanBarangRepository extends JpaRepository<PenerimaanBara
 
     public List<PenerimaanBarang> findAll();
 
+    public List<PenerimaanBarang> findAllByPesanan_DapurId(String dapurId);
+
     public List<PenerimaanBarang> findAllByPesananId(String pesananId);
 
     public Optional<PenerimaanBarang> findById(String id);
@@ -23,4 +25,7 @@ public interface PenerimaanBarangRepository extends JpaRepository<PenerimaanBara
     public Optional<PenerimaanBarang> findTopByOrderByIdDesc();
 
     public long countByTanggalTerimaBetween(LocalDateTime start, LocalDateTime end);
+
+    public long countByPesanan_DapurIdAndTanggalTerimaBetween(
+            String dapurId, LocalDateTime start, LocalDateTime end);
 }
