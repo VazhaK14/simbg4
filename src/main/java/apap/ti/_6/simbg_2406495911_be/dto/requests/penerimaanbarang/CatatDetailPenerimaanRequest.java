@@ -1,7 +1,10 @@
 package apap.ti._6.simbg_2406495911_be.dto.requests.penerimaanbarang;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.PositiveOrZero;
+import jakarta.validation.constraints.Size;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -27,7 +30,12 @@ public class CatatDetailPenerimaanRequest {
     @Default
     private double jumlahDitolak = 0;
 
+    @Size(max = 255, message = "Alasan penolakan maksimal 255 karakter")
     private String alasanPenolakan;
+
+    @Size(max = 255, message = "Kode batch maksimal 255 karakter")
     private String kodeBatch;
+
+    @JsonAlias("tanggalKedaluwarsa")
     private LocalDate tanggalKadaluarsa;
 }

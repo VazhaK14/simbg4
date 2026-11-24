@@ -74,6 +74,12 @@ public class MutasiStok extends BaseEntity {
     @Column(nullable = true)
     private String keterangan;
 
+    @Column(name = "dilakukan_oleh")
+    private String dilakukanOleh;
+
+    @Column(name = "nama_pelaku")
+    private String namaPelaku;
+
     public MutasiStokResponse toResponse() {
         return MutasiStokResponse.builder()
                 .id(id)
@@ -90,6 +96,8 @@ public class MutasiStok extends BaseEntity {
                 .stokSesudah(stokSesudah)
                 .referensiId(referensiId)
                 .keterangan(keterangan)
+                .dilakukanOleh(dilakukanOleh)
+                .namaPelaku(namaPelaku)
                 .build();
     }
 }

@@ -225,6 +225,8 @@ public class DataSeeder implements CommandLineRunner {
                             .stokSesudah(10)
                             .referensiId(detailPenerimaan.getId())
                             .keterangan("Penerimaan barang")
+                            .dilakukanOleh("SISTEM")
+                            .namaPelaku("SISTEM")
                             .build();
             mutasiStokRepository.save(mutasi);
         }

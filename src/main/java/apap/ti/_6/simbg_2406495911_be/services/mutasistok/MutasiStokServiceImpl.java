@@ -18,6 +18,8 @@ import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
 import jakarta.transaction.Transactional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -113,6 +115,13 @@ public class MutasiStokServiceImpl implements MutasiStokService {
         double stokSesudah = mutasiPersediaan.hitungStokSesudah(batch, jumlah);
         String lastId =
                 mutasiStokRepository.findTopByOrderByIdDesc().map(MutasiStok::getId).orElse(null);
+        String dilakukanOleh = "SISTEM";
+        String namaPelaku = "SISTEM";
+        if (SecurityContextHolder.getContext().getAuthentication() instanceof
+                JwtAuthenticationToken authentication) {
+            dilakukanOleh = authentication.getToken().getSubject();
+            namaPelaku = authentication.getToken().getClaimAsString("nama");
+        }
         MutasiStok mutasi =
                 MutasiStok.builder()
                         .id(IdFactory.generateNextId(TipeModel.MUTASI_STOK, lastId))
@@ -125,6 +134,8 @@ public class MutasiStokServiceImpl implements MutasiStokService {
                         .stokSesudah(stokSesudah)
                         .referensiId(referensiId)
                         .keterangan(keterangan)
+                        .dilakukanOleh(dilakukanOleh)
+                        .namaPelaku(namaPelaku)
                         .build();
 
         batch.setStokTersedia(stokSesudah);

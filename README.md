@@ -268,7 +268,6 @@ Status yang umum digunakan:
 - `400 Bad Request` untuk format atau validasi request yang salah.
 - `404 Not Found` untuk resource yang tidak ditemukan.
 - `409 Conflict` untuk operasi yang tidak sesuai state resource.
-- `422 Unprocessable Content` untuk aturan bisnis penerimaan yang tidak terpenuhi.
 
 ### 4.2 Beranda dan health check
 
@@ -394,6 +393,8 @@ Payload create dan update juga menerima nama field lama `estimasiTiba` dan `crea
 | `GET`  | `/penerimaan/pesanan/{pesananId}` | Riwayat penerimaan untuk satu pesanan.                                                                   |
 | `POST` | `/penerimaan/create`              | Mencatat penerimaan penuh atau parsial.                                                                  |
 
+`ADMIN`, `KOORDINATOR_BGN`, `KEPALA_SPPG`, dan `PETUGAS_SPPG` dapat membaca penerimaan. Hanya `ADMIN` dan `PETUGAS_SPPG` yang dapat mencatat penerimaan. Kepala dan petugas dibatasi ke dapur dari JWT.
+
 Contoh penggunaan filter daftar penerimaan:
 
 ```text
@@ -408,14 +409,14 @@ Payload pencatatan penerimaan:
   "tanggalPenerimaan": "2026-10-23T14:30:00",
   "nomorDokumen": "SJ-2026-100",
   "catatan": "Barang diterima dalam kondisi baik",
-  "detailPenerimaan": [
+  "detail": [
     {
       "detailPesananId": "DPO0001",
       "jumlahDiterima": 10,
       "jumlahDitolak": 0,
       "alasanPenolakan": null,
       "kodeBatch": "LOT-2026-100",
-      "tanggalKadaluarsa": "2027-10-21"
+      "tanggalKedaluwarsa": "2027-10-21"
     }
   ]
 }
@@ -426,7 +427,8 @@ Aturan penting:
 - Pesanan harus berstatus `DIPESAN` atau `SEBAGIAN_DITERIMA`.
 - Minimal satu detail memiliki jumlah diterima atau ditolak lebih dari nol.
 - Jumlah diterima tidak boleh melebihi sisa jumlah pesanan.
-- `kodeBatch` dan `tanggalKadaluarsa` wajib ketika `jumlahDiterima > 0`.
+- `kodeBatch` dan `tanggalKedaluwarsa` wajib ketika `jumlahDiterima > 0`. Payload juga menerima nama field lama `detailPenerimaan` dan `tanggalKadaluarsa`.
+- Tanggal atau detail penerimaan yang tidak valid menghasilkan `400`. Penerimaan pada pesanan dengan status final menghasilkan `409`.
 - `alasanPenolakan` wajib ketika `jumlahDitolak > 0`.
 
 > Collection awal memiliki request bernama **Get All Penerimaan By Pemasok Id** yang menggunakan URL sama dengan endpoint berdasarkan pesanan. Backend tidak memiliki endpoint penerimaan khusus berdasarkan pemasok; gunakan query `pemasokId` pada `GET /penerimaan`.

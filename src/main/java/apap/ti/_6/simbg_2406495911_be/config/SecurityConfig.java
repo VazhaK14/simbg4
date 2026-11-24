@@ -1,6 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.config;
 
 import apap.ti._6.simbg_2406495911_be.controllers.PemasokController;
+import apap.ti._6.simbg_2406495911_be.controllers.PenerimaanBarangController;
 import apap.ti._6.simbg_2406495911_be.controllers.PesananPembelianController;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.exceptions.ResourceAccessDeniedException;
@@ -161,6 +162,8 @@ public class SecurityConfig {
                 new WebExpressionAuthorizationManager(PemasokController.WRITE_ACCESS);
         WebExpressionAuthorizationManager pesananWriteAccess =
                 new WebExpressionAuthorizationManager(PesananPembelianController.WRITE_ACCESS);
+        WebExpressionAuthorizationManager penerimaanWriteAccess =
+                new WebExpressionAuthorizationManager(PenerimaanBarangController.WRITE_ACCESS);
         return http.addFilter(webConfig.corsFilter(mapper))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(
@@ -180,6 +183,8 @@ public class SecurityConfig {
                                         .access(pesananWriteAccess)
                                         .requestMatchers(HttpMethod.PUT, "/pesanan/{id}/update")
                                         .access(pesananWriteAccess)
+                                        .requestMatchers(HttpMethod.POST, "/penerimaan/create")
+                                        .access(penerimaanWriteAccess)
                                         .requestMatchers(HttpMethod.GET, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS)

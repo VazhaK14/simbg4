@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,13 +26,18 @@ import java.util.List;
 @RestController
 @RequestMapping("/penerimaan")
 public class PenerimaanBarangController {
-    private PenerimaanBarangService penerimaanBarangService;
+    private static final String READ_ACCESS =
+            "hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')";
+    public static final String WRITE_ACCESS = "hasAnyRole('ADMIN', 'PETUGAS_SPPG')";
+
+    private final PenerimaanBarangService penerimaanBarangService;
 
     public PenerimaanBarangController(PenerimaanBarangService penerimaanBarangService) {
         this.penerimaanBarangService = penerimaanBarangService;
     }
 
     @GetMapping
+    @PreAuthorize(READ_ACCESS)
     public ResponseEntity<BaseResponse<PenerimaanBarangResponse>> findAll(
             @RequestParam(required = false) String pemasokId,
             @RequestParam(required = false) String dapurId,
@@ -42,7 +48,7 @@ public class PenerimaanBarangController {
         return ResponseEntity.ok(
                 BaseResponse.<PenerimaanBarangResponse>builder()
                         .status(HttpStatus.OK.value())
-                        .message("Semua Penerimaan Ditampilkan")
+                        .message("Success")
                         .data(
                                 penerimaanBarangService.findAll(
                                         pemasokId, dapurId, tanggalMulai, tanggalSelesai))
@@ -50,6 +56,7 @@ public class PenerimaanBarangController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize(READ_ACCESS)
     public ResponseEntity<BaseResponse<PenerimaanDetailResponse>> findById(
             @PathVariable String id) {
         return ResponseEntity.ok(
@@ -61,6 +68,7 @@ public class PenerimaanBarangController {
     }
 
     @GetMapping("/pesanan/{id}")
+    @PreAuthorize(READ_ACCESS)
     public ResponseEntity<BaseResponse<PenerimaanBarangResponse>> findAllByPesananId(
             @PathVariable String id) {
         return ResponseEntity.ok(
@@ -72,6 +80,7 @@ public class PenerimaanBarangController {
     }
 
     @PostMapping("/create")
+    @PreAuthorize(WRITE_ACCESS)
     public ResponseEntity<BaseResponse<PenerimaanBarangResponse>> catatPenerimaan(
             @Valid @RequestBody CatatPenerimaanRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED)

@@ -20,4 +20,8 @@ public class PenerimaanBarangResponse {
     private String nomorDokumen;
     private String catatan;
     private long jumlahJenisDiterima;
+
+    public LocalDateTime getTanggalPenerimaan() {
+        return tanggalTerima;
+    }
 }

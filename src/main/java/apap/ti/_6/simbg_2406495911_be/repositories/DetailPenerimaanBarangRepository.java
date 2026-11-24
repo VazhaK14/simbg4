@@ -5,6 +5,7 @@ import apap.ti._6.simbg_2406495911_be.models.DetailPenerimaanBarang;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
@@ -19,6 +20,14 @@ public interface DetailPenerimaanBarangRepository
     public List<DetailPenerimaanBarang> findAllByDetailPesananPesananId(String pesananId);
 
     public List<DetailPenerimaanBarang> findAllByDetailPesananId(String detailPesananId);
+
+    public long countByPenerimaanIdAndJumlahDiterimaGreaterThan(String penerimaanId, double jumlah);
+
+    public default BigDecimal sumJumlahDiterima(String detailPesananId) {
+        return findAllByDetailPesananId(detailPesananId).stream()
+                .map(detail -> BigDecimal.valueOf(detail.getJumlahDiterima()))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
 
     public Optional<DetailPenerimaanBarang> findTopByOrderByIdDesc();
 }

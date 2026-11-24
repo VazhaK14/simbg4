@@ -19,7 +19,6 @@ import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesanan
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.PesananPembelianNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
-import apap.ti._6.simbg_2406495911_be.models.DetailPenerimaanBarang;
 import apap.ti._6.simbg_2406495911_be.models.DetailPesananPembelian;
 import apap.ti._6.simbg_2406495911_be.models.Pemasok;
 import apap.ti._6.simbg_2406495911_be.models.PenerimaanBarang;
@@ -35,6 +34,7 @@ import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -200,10 +200,13 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
 
         List<DetailPesananPembelian> details =
                 detailPesananPembelianRepository.findAllByPesananId(id);
-        boolean hasReceived = details.stream().anyMatch(detail -> getJumlahDiterima(detail) > 0);
-        boolean hasRemaining =
-                details.stream()
-                        .anyMatch(detail -> getJumlahDiterima(detail) < detail.getJumlahDipesan());
+        boolean hasReceived = false;
+        boolean hasRemaining = false;
+        for (DetailPesananPembelian detail : details) {
+            BigDecimal jumlahDiterima = detailPenerimaanBarangRepository.sumJumlahDiterima(detail.getId());
+            hasReceived |= jumlahDiterima.signum() > 0;
+            hasRemaining |= jumlahDiterima.compareTo(BigDecimal.valueOf(detail.getJumlahDipesan())) < 0;
+        }
         if (!hasReceived || !hasRemaining) {
             throw new InvalidPesananStateException(
                     "Pesanan harus memiliki barang diterima dan masih memiliki sisa " + "pesanan!");
@@ -398,30 +401,24 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         return Math.multiplyExact(detail.getJumlahDipesan(), detail.getHargaSatuan());
     }
 
-    private double getJumlahDiterima(DetailPesananPembelian detail) {
-        return detailPenerimaanBarangRepository.findAllByDetailPesananId(detail.getId()).stream()
-                .mapToDouble(DetailPenerimaanBarang::getJumlahDiterima)
-                .sum();
-    }
-
     private DetailPesananPembelianResponse toDetailResponse(DetailPesananPembelian detail) {
-        double jumlahDiterima = getJumlahDiterima(detail);
+        BigDecimal jumlahDiterima = detailPenerimaanBarangRepository.sumJumlahDiterima(detail.getId());
+        BigDecimal sisa = BigDecimal.valueOf(detail.getJumlahDipesan()).subtract(jumlahDiterima);
         return DetailPesananPembelianResponse.builder()
                 .id(detail.getId())
                 .bahanBaku(detail.getBahanBaku().toResponse())
                 .jumlahDipesan(detail.getJumlahDipesan())
                 .hargaSatuan(detail.getHargaSatuan())
                 .subtotal(detail.getSubtotal())
-                .jumlahDiterima(jumlahDiterima)
-                .sisaJumlah(Math.max(0, detail.getJumlahDipesan() - jumlahDiterima))
+                .jumlahDiterima(jumlahDiterima.doubleValue())
+                .sisaJumlah(sisa.max(BigDecimal.ZERO).doubleValue())
                 .build();
     }
 
     private PenerimaanBarangResponse toPenerimaanResponse(PenerimaanBarang penerimaan) {
         long jumlahJenisDiterima =
-                detailPenerimaanBarangRepository.findAllByPenerimaanId(penerimaan.getId()).stream()
-                        .filter(detail -> detail.getJumlahDiterima() > 0)
-                        .count();
+                detailPenerimaanBarangRepository.countByPenerimaanIdAndJumlahDiterimaGreaterThan(
+                        penerimaan.getId(), 0);
         PenerimaanBarangResponse response = penerimaan.toResponse();
         response.setJumlahJenisDiterima(jumlahJenisDiterima);
         return response;

@@ -30,4 +30,6 @@ public class MutasiStokResponse {
     private double stokSesudah;
     private String referensiId;
     private String keterangan;
+    private String dilakukanOleh;
+    private String namaPelaku;
 }
