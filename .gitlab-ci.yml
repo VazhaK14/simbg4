@@ -125,13 +125,11 @@ deploy:
         --name "\$TARGET_CONTAINER" \
         --restart unless-stopped \
         --network '$DOCKER_NETWORK' \
+        --env-file /home/ubuntu/.env \
         --env SIMBG4_SERVER_PORT=8084 \
-        --env DB_URL='$(escape "$SIMBG4_DB_URL")' \
-        --env DB_USERNAME='$(escape "$DB_USERNAME")' \
-        --env DB_PASSWORD='$(escape "$DB_PASSWORD")' \
-        --env ALLOWED_ORIGINS='$(escape "$ALLOWED_ORIGINS")' \
         --env SPRING_JPA_HIBERNATE_DDL_AUTO=update \
         '$SIMBG4_IMAGE'      
+
 
       echo "Waiting for \$TARGET_CONTAINER to become healthy..."
 
