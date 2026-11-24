@@ -1,10 +1,10 @@
 package apap.ti._6.simbg_2406495911_be.config;
 
-import apap.ti._6.simbg_2406495911_be.controllers.BatchPersediaanController;
 import apap.ti._6.simbg_2406495911_be.controllers.BahanBakuController;
+import apap.ti._6.simbg_2406495911_be.controllers.BatchPersediaanController;
 import apap.ti._6.simbg_2406495911_be.controllers.MutasiStokController;
-import apap.ti._6.simbg_2406495911_be.controllers.PemasokController;
 import apap.ti._6.simbg_2406495911_be.controllers.PemakaianBahanController;
+import apap.ti._6.simbg_2406495911_be.controllers.PemasokController;
 import apap.ti._6.simbg_2406495911_be.controllers.PenerimaanBarangController;
 import apap.ti._6.simbg_2406495911_be.controllers.PesananPembelianController;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
@@ -204,21 +204,35 @@ public class SecurityConfig {
                                         .access(expiredWriteAccess)
                                         .requestMatchers(HttpMethod.GET, "/pemakaian/menu-tersedia")
                                         .access(pencatatanPemakaianAccess)
-                                        .requestMatchers(HttpMethod.HEAD, "/pemakaian/menu-tersedia")
+                                        .requestMatchers(
+                                                HttpMethod.HEAD, "/pemakaian/menu-tersedia")
                                         .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.POST, "/pemakaian/create")
                                         .access(pencatatanPemakaianAccess)
-                                        .requestMatchers(HttpMethod.POST, "/dapur/sinkron", "/bahan/sinkron")
+                                        .requestMatchers(
+                                                HttpMethod.POST, "/dapur/sinkron", "/bahan/sinkron")
                                         .hasRole("ADMIN")
                                         .requestMatchers(HttpMethod.PUT, "/bahan/{id}/stok-minimum")
                                         .access(stokMinimumAccess)
-                                        .requestMatchers(HttpMethod.PUT,
-                                                "/pemakaian/{id}/konfirmasi", "/pemakaian/batalkan")
+                                        .requestMatchers(
+                                                HttpMethod.PUT,
+                                                "/pemakaian/{id}/konfirmasi",
+                                                "/pemakaian/batalkan")
                                         .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.GET, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
+                                        .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/actuator/health",
+                                                "/actuator/health/**")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.HEAD,
+                                                "/actuator/health",
+                                                "/actuator/health/**")
+                                        .permitAll()
                                         .requestMatchers(HttpMethod.GET, "/**")
                                         .hasAnyRole(READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, "/**")
