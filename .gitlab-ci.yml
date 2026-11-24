@@ -12,7 +12,7 @@ workflow:
 
 variables:
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
-  PROFILE_CONTAINER_NAME: "simbg4"
+  SIMBG4_CONTAINER_NAME: "simbg4"
   DOCKERHUB_USERNAME: "vazha14"
   PROFILE_IMAGE: "docker.io/$DOCKERHUB_USERNAME/$SIMBG4_CONTAINER_NAME:$CI_COMMIT_SHORT_SHA"
   STORAGE_DRIVER: vfs
@@ -56,6 +56,16 @@ test:
     paths:
       - build/test-results/test/
       - build/reports/tests/test/
+
+gitleaks:
+  stage: test
+  image:
+    name: zricethezav/gitleaks:latest
+    entrypoint: [""]
+  variables:
+    GIT_DEPTH: "0"
+  script:
+    - gitleaks detect --source . --verbose --redact
 
 .buildah-login:
   image: quay.io/buildah/stable
