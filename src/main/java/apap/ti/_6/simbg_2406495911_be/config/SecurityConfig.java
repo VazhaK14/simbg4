@@ -205,6 +205,9 @@ public class SecurityConfig {
                                         .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.POST, "/pemakaian/create")
                                         .access(pencatatanPemakaianAccess)
+                                        .requestMatchers(HttpMethod.PUT,
+                                                "/pemakaian/{id}/konfirmasi", "/pemakaian/batalkan")
+                                        .access(pencatatanPemakaianAccess)
                                         .requestMatchers(HttpMethod.GET, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS)

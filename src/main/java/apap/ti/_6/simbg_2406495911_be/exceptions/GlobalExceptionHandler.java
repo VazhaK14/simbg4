@@ -1,6 +1,8 @@
 package apap.ti._6.simbg_2406495911_be.exceptions;
 
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.pemakaian.KekuranganBahanResponse;
+import apap.ti._6.simbg_2406495911_be.exceptions.pemakaian.StokPemakaianTidakCukupException;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -18,6 +20,17 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    @ExceptionHandler(StokPemakaianTidakCukupException.class)
+    public ResponseEntity<BaseResponse<KekuranganBahanResponse>> handleStokPemakaianTidakCukup(
+            StokPemakaianTidakCukupException exception) {
+        return ResponseEntity.status(exception.getStatus())
+                .body(BaseResponse.<KekuranganBahanResponse>builder()
+                        .status(exception.getStatus().value())
+                        .message(exception.getMessage())
+                        .data(exception.getKekurangan())
+                        .build());
+    }
 
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<BaseResponse<Void>> handleApiException(ApiException exception) {

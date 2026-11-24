@@ -530,3 +530,34 @@ Authorization: Bearer <JWT>
 Ketiga filter opsional. Status menerima `DRAFT`, `DIKONFIRMASI`, atau `DIBATALKAN`. Batas tanggal produksi bersifat inklusif dan memakai format `yyyy-MM-dd`. Filter invalid mendapat `400`.
 
 `ADMIN` dan `KOORDINATOR_BGN` dapat membaca semua dapur. `KEPALA_SPPG`, `PETUGAS_SPPG`, dan `AHLI_GIZI` melihat dapur sesuai JWT. Hasil diurutkan dari tanggal produksi terbaru. Hasil kosong mendapat `200 Success` dengan `data: []`.
+
+### 4.12 Detail, konfirmasi, dan pembatalan pemakaian
+
+| Method dan path | Perilaku |
+| --- | --- |
+| `GET /api/pemakaian/{id}` | Membaca detail dari SIMBG4 dan menghitung stok layak serta kekurangan saat request. Riwayat mutasi per batch tersedia untuk status `DIKONFIRMASI`. Alasan pembatalan tersedia untuk status `DIBATALKAN`. |
+| `PUT /api/pemakaian/{id}/konfirmasi` | Mengambil stok layak dari tanggal kedaluwarsa terdekat, lalu tanggal masuk terlama. Setiap batch yang dipakai menghasilkan satu mutasi `KELUAR` beralasan `PEMAKAIAN`. |
+| `PUT /api/pemakaian/batalkan` | Membatalkan draft dan menyimpan alasan, identitas pelaku, serta waktu pembatalan tanpa mengubah stok. |
+
+Detail mengikuti izin dan cakupan dapur pada daftar. Konfirmasi dan pembatalan dapat dilakukan oleh `ADMIN` dan `PETUGAS_SPPG` terhadap pemakaian `DRAFT` yang berada dalam cakupannya.
+
+Payload konfirmasi opsional. Detail yang tidak diberikan memakai `jumlahKebutuhan`.
+
+```json
+{
+  "detail": [
+    { "id": "DPM0001", "jumlahDipakai": 2.5 }
+  ]
+}
+```
+
+Jika stok kurang, respons `409` memuat daftar bahan di `data`, dengan `dibutuhkan`, `stokLayak`, dan `kurang`. Stok dan status draft tetap utuh. ID detail yang salah atau jumlah tidak positif mendapat `400`.
+
+Payload pembatalan wajib memuat ID dan alasan.
+
+```json
+{
+  "id": "PMK0001",
+  "alasan": "Produksi dijadwalkan ulang"
+}
+```

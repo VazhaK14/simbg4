@@ -13,11 +13,30 @@ import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 @Repository
 public interface BatchPersediaanRepository extends JpaRepository<BatchPersediaan, String> {
+    String BATCH_LAYAK = """
+            SELECT batch FROM BatchPersediaan batch
+            WHERE batch.dapur.id = :dapurId AND batch.bahanBaku.id IN :bahanIds
+                AND batch.statusMasaSimpan IN (AMAN, MENDEKATI_KADALUWARSA)
+                AND batch.stokTersedia > 0 AND batch.tanggalKadaluarsa > :today
+            ORDER BY batch.tanggalKadaluarsa, batch.tanggalMasuk, batch.id
+            """;
+
+    @Query(BATCH_LAYAK)
+    List<BatchPersediaan> findBatchLayak(
+            @Param("dapurId") String dapurId, @Param("bahanIds") Collection<String> bahanIds,
+            @Param("today") LocalDate today);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query(BATCH_LAYAK)
+    List<BatchPersediaan> findBatchLayakForUpdate(
+            @Param("dapurId") String dapurId, @Param("bahanIds") Collection<String> bahanIds,
+            @Param("today") LocalDate today);
 
     public List<BatchPersediaan> findAllByDapurId(String dapurId);
 

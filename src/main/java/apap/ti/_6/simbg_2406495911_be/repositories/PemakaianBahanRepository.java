@@ -4,7 +4,10 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.pemakaian.PemakaianBahanSumm
 import apap.ti._6.simbg_2406495911_be.enums.pemakaian.StatusPemakaian;
 import apap.ti._6.simbg_2406495911_be.models.PemakaianBahan;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -12,6 +15,7 @@ import org.springframework.stereotype.Repository;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @Repository
@@ -19,6 +23,10 @@ public interface PemakaianBahanRepository
         extends JpaRepository<PemakaianBahan, String>, PemakaianBahanInsertRepository {
     boolean existsByDapurIdAndMenuSiklusIdAndStatusNot(
             String dapurId, String menuSiklusId, StatusPemakaian status);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT pemakaian FROM PemakaianBahan pemakaian WHERE pemakaian.id = :id")
+    Optional<PemakaianBahan> findByIdForUpdate(@Param("id") String id);
 
     @Query(
             """
