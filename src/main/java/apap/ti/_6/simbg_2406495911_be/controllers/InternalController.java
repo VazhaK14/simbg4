@@ -36,10 +36,7 @@ public class InternalController {
         if (dapurId.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Parameter dapurId wajib diisi");
         }
-        return success(batchPersediaanService.findAll(dapurId, null, null).stream()
-                .filter(stok -> bahanBakuId == null || bahanBakuId.equals(stok.getBahanBakuId()))
-                .map(StokLayakResponse::from)
-                .toList());
+        return success(batchPersediaanService.findStokLayak(dapurId, bahanBakuId));
     }
 
     @GetMapping("/pesanan")

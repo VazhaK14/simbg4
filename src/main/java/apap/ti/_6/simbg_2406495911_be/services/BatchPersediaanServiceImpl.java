@@ -5,6 +5,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.BatchPersedi
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.MasaSimpanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanDetailResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanSummaryResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.internal.StokLayakResponse;
 import apap.ti._6.simbg_2406495911_be.enums.batchpersediaan.StatusMasaSimpan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
@@ -32,6 +33,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -57,7 +59,21 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
             return List.of();
         }
         String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
-        List<BatchPersediaan> batches = findBatches(effectiveDapurId);
+        return summarize(findBatches(effectiveDapurId)).stream()
+                .filter(summary -> kategori == null || summary.getKategori().equalsIgnoreCase(kategori))
+                .filter(summary -> kondisi == null || summary.getKondisiStok().equalsIgnoreCase(kondisi))
+                .toList();
+    }
+
+    @Override
+    public List<StokLayakResponse> findStokLayak(String dapurId, String bahanBakuId) {
+        List<BatchPersediaan> batches = bahanBakuId == null
+                ? batchPersediaanRepository.findAllByDapurId(dapurId)
+                : batchPersediaanRepository.findAllByDapurIdAndBahanBakuId(dapurId, bahanBakuId);
+        return summarize(batches).stream().map(StokLayakResponse::from).toList();
+    }
+
+    private List<PersediaanSummaryResponse> summarize(List<BatchPersediaan> batches) {
         LocalDate today = LocalDate.now();
         Map<String, List<BatchPersediaan>> grouped =
                 batches.stream()
@@ -66,24 +82,16 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
                                                 (BatchPersediaan batch) -> batch.getDapur().getId())
                                         .thenComparing(batch -> batch.getBahanBaku().getId()))
                         .collect(
-                                java.util.stream.Collectors.groupingBy(
+                                Collectors.groupingBy(
                                         batch ->
                                                 batch.getDapur().getId()
                                                         + "|"
                                                         + batch.getBahanBaku().getId(),
                                         LinkedHashMap::new,
-                                        java.util.stream.Collectors.toList()));
+                                        Collectors.toList()));
 
         return grouped.values().stream()
                 .map(group -> toSummary(group, today))
-                .filter(
-                        summary ->
-                                kategori == null
-                                        || summary.getKategori().equalsIgnoreCase(kategori))
-                .filter(
-                        summary ->
-                                kondisi == null
-                                        || summary.getKondisiStok().equalsIgnoreCase(kondisi))
                 .toList();
     }
 

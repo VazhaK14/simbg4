@@ -5,12 +5,14 @@ import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -25,8 +27,23 @@ public interface PesananPembelianRepository extends JpaRepository<PesananPembeli
 
     public List<PesananPembelian> findAllByDapurId(String dapurId);
 
-    public List<PesananPembelian> findAllByStatusInOrderByTanggalPesanDescIdDesc(
-            List<StatusPesanan> statuses);
+    @EntityGraph(attributePaths = "pemasok")
+    @Query("""
+            SELECT p FROM PesananPembelian p
+            WHERE p.status IN :statuses
+              AND (CAST(:dapurId AS String) IS NULL OR p.dapur.id = :dapurId)
+              AND (CAST(:tanggalMulai AS LocalDate) IS NULL OR p.tanggalPesan >= :tanggalMulai)
+              AND (CAST(:tanggalSelesai AS LocalDate) IS NULL OR p.tanggalPesan <= :tanggalSelesai)
+            ORDER BY p.tanggalPesan DESC, p.id DESC
+            """)
+    List<PesananPembelian> findPesananInternal(
+            @Param("statuses") List<StatusPesanan> statuses,
+            @Param("dapurId") String dapurId,
+            @Param("tanggalMulai") LocalDate tanggalMulai,
+            @Param("tanggalSelesai") LocalDate tanggalSelesai);
+
+    @EntityGraph(attributePaths = "pemasok")
+    Optional<PesananPembelian> findByIdAndStatusIn(String id, List<StatusPesanan> statuses);
 
     public List<PesananPembelian> findAllByPemasokIdAndDapurId(String pemasokId, String dapurId);
 

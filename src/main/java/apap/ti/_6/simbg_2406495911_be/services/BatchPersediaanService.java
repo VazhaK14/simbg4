@@ -5,6 +5,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.BatchPersedi
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.MasaSimpanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanDetailResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanSummaryResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.internal.StokLayakResponse;
 import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
 
 import java.util.List;
@@ -12,6 +13,8 @@ import java.util.List;
 public interface BatchPersediaanService {
     public List<PersediaanSummaryResponse> findAll(
             String dapurId, String kategori, String kondisi);
+
+    List<StokLayakResponse> findStokLayak(String dapurId, String bahanBakuId);
 
     public PersediaanDetailResponse findDetail(String dapurId, String bahanId);
 

@@ -20,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -52,46 +53,41 @@ public class PesananInternalServiceImpl implements PesananInternalService {
             throw new InvalidPesananFilterException(
                     "Tanggal mulai tidak boleh melebihi tanggal selesai");
         }
-        return pesananRepository
-                .findAllByStatusInOrderByTanggalPesanDescIdDesc(STATUS_FINAL)
-                .stream()
-                .filter(pesanan -> dapurId == null || dapurId.equals(pesanan.getDapur().getId()))
-                .filter(
-                        pesanan ->
-                                tanggalMulai == null
-                                        || !pesanan.getTanggalPesan().isBefore(tanggalMulai))
-                .filter(
-                        pesanan ->
-                                tanggalSelesai == null
-                                        || !pesanan.getTanggalPesan().isAfter(tanggalSelesai))
-                .map(this::toResponse)
-                .toList();
+        return toResponses(pesananRepository.findPesananInternal(STATUS_FINAL, dapurId, tanggalMulai, tanggalSelesai));
     }
 
     @Override
     public PesananSelesaiResponse findById(String id) {
-        return pesananRepository
-                .findById(id)
-                .filter(pesanan -> STATUS_FINAL.contains(pesanan.getStatus()))
-                .map(this::toResponse)
+        PesananPembelian pesanan = pesananRepository.findByIdAndStatusIn(id, STATUS_FINAL)
                 .orElseThrow(() -> new PesananPembelianNotFoundException(id));
+        return toResponses(List.of(pesanan)).getFirst();
     }
 
-    private PesananSelesaiResponse toResponse(PesananPembelian pesanan) {
+    private List<PesananSelesaiResponse> toResponses(List<PesananPembelian> pesanan) {
+        if (pesanan.isEmpty()) {
+            return List.of();
+        }
+        List<String> pesananIds = pesanan.stream().map(PesananPembelian::getId).toList();
+        List<DetailPesananPembelian> details = detailPesananRepository.findAllByPesananIdInOrderByIdAsc(pesananIds);
+        Map<String, List<DetailPesananPembelian>> detailPerPesanan = details.stream()
+                .collect(Collectors.groupingBy(detail -> detail.getPesanan().getId()));
         Map<String, BigDecimal> jumlahPerDetail = new HashMap<>();
-        detailPenerimaanRepository
-                .findAllByDetailPesananPesananId(pesanan.getId())
-                .forEach(
-                        detail ->
-                                jumlahPerDetail.merge(
-                                        detail.getDetailPesanan().getId(),
-                                        BigDecimal.valueOf(detail.getJumlahDiterima()),
-                                        BigDecimal::add));
+        if (!details.isEmpty()) {
+            List<String> detailIds = details.stream().map(DetailPesananPembelian::getId).toList();
+            detailPenerimaanRepository.findAllByDetailPesananIdIn(detailIds).forEach(detail ->
+                    jumlahPerDetail.merge(detail.getDetailPesanan().getId(),
+                            BigDecimal.valueOf(detail.getJumlahDiterima()), BigDecimal::add));
+        }
+        return pesanan.stream()
+                .map(order -> toResponse(order, detailPerPesanan.getOrDefault(order.getId(), List.of()), jumlahPerDetail))
+                .toList();
+    }
 
+    private PesananSelesaiResponse toResponse(
+            PesananPembelian pesanan, List<DetailPesananPembelian> details, Map<String, BigDecimal> jumlahPerDetail) {
         List<PesananSelesaiResponse.Detail> detailResponse = new ArrayList<>();
         long totalNilaiDiterima = 0;
-        for (DetailPesananPembelian detail :
-                detailPesananRepository.findAllByPesananId(pesanan.getId())) {
+        for (DetailPesananPembelian detail : details) {
             BigDecimal jumlahDiterima =
                     jumlahPerDetail.getOrDefault(detail.getId(), BigDecimal.ZERO);
             long nilaiDiterima =

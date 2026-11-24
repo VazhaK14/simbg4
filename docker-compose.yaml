@@ -39,7 +39,3 @@ networks:
 volumes:
   simbg-apap-db:
     driver: local
-  simbg-apap-prometheus:
-    driver: local
-  simbg-apap-grafana:
-    driver: local

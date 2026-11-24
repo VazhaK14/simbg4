@@ -17,7 +17,7 @@ public interface DetailPenerimaanBarangRepository
 
     public List<DetailPenerimaanBarang> findAllByPenerimaanId(String penerimaanId);
 
-    public List<DetailPenerimaanBarang> findAllByDetailPesananPesananId(String pesananId);
+    List<DetailPenerimaanBarang> findAllByDetailPesananIdIn(List<String> detailPesananIds);
 
     public List<DetailPenerimaanBarang> findAllByDetailPesananId(String detailPesananId);
 
