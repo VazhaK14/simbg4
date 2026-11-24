@@ -7,7 +7,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.pesananpembelian.PesananDeta
 import apap.ti._6.simbg_2406495911_be.dto.responses.pesananpembelian.PesananPembelianResponse;
 import apap.ti._6.simbg_2406495911_be.enums.pesananpembelian.StatusPesanan;
 import apap.ti._6.simbg_2406495911_be.exceptions.pesananpembelian.InvalidPesananFilterException;
-import apap.ti._6.simbg_2406495911_be.services.PesananPembelianService;
+import apap.ti._6.simbg_2406495911_be.services.pesananpembelian.PesananPembelianService;
 
 import jakarta.validation.Valid;
 

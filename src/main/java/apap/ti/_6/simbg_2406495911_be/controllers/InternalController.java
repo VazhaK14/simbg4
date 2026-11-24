@@ -4,7 +4,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.internal.PesananSelesaiResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.internal.StokLayakResponse;
 import apap.ti._6.simbg_2406495911_be.services.BatchPersediaanService;
-import apap.ti._6.simbg_2406495911_be.services.PesananInternalService;
+import apap.ti._6.simbg_2406495911_be.services.pesananpembelian.PesananInternalService;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;

@@ -1,4 +1,4 @@
-package apap.ti._6.simbg_2406495911_be.services;
+package apap.ti._6.simbg_2406495911_be.services.pesananpembelian;
 
 import apap.ti._6.simbg_2406495911_be.dto.requests.pesananpembelian.CreateDetailPesananRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pesananpembelian.CreatePesananRequest;
@@ -29,6 +29,9 @@ import apap.ti._6.simbg_2406495911_be.repositories.PenerimaanBarangRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PesananPembelianRepository;
 import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 import apap.ti._6.simbg_2406495911_be.security.UserRole;
+import apap.ti._6.simbg_2406495911_be.services.BahanBakuService;
+import apap.ti._6.simbg_2406495911_be.services.DapurService;
+import apap.ti._6.simbg_2406495911_be.services.PemasokService;
 import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 
 import org.springframework.stereotype.Service;
@@ -40,6 +43,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 @Service
 @Transactional
@@ -339,7 +343,7 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         if (details == null || details.isEmpty()) {
             throw new InvalidPesananRequestException("Minimal terdapat satu DetailPesananPembelian!");
         }
-        var bahanIds = new HashSet<String>();
+        Set<String> bahanIds = new HashSet<>();
         for (CreateDetailPesananRequest detail : details) {
             if (detail == null || detail.getBahanBakuId() == null || detail.getBahanBakuId().isBlank()) {
                 throw new InvalidPesananRequestException("Bahan baku pada detail wajib diisi!");
