@@ -48,7 +48,7 @@ public class PesananPembelianController {
         return ResponseEntity.ok(
                 BaseResponse.<PesananPembelianResponse>builder()
                         .status(HttpStatus.OK.value())
-                        .message("Semua Pesanan Ditampilkan")
+                        .message("Success")
                         .data(
                                 pesananPembelianService
                                         .findAll(

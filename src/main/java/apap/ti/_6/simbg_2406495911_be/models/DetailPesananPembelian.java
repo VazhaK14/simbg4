@@ -53,10 +53,10 @@ public class DetailPesananPembelian extends BaseEntity {
                             name = "harga_satuan_more_than_zero",
                             constraint = "harga_satuan > 0"))
     @Positive(message = "harga satuan harus bilangan positif")
-    private double hargaSatuan;
+    private long hargaSatuan;
 
     @Formula("COALESCE(jumlah_dipesan * harga_satuan, 0)")
-    private double subtotal;
+    private long subtotal;
 
     public DetailPesananPembelianResponse toResponse() {
         return DetailPesananPembelianResponse.builder()

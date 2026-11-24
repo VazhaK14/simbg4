@@ -385,8 +385,8 @@ class SimbgBusinessFlowTests {
         return pesananPembelianService.createPesanan(
                 basePesananRequest(
                         List.of(
-                                detail(beras.getId(), jumlahBeras, 25_000),
-                                detail(telur.getId(), jumlahTelur, 10_000))));
+                                detail(beras.getId(), (long) jumlahBeras, 25_000),
+                                detail(telur.getId(), (long) jumlahTelur, 10_000))));
     }
 
     private CreatePesananRequest basePesananRequest(List<CreateDetailPesananRequest> details) {
@@ -400,7 +400,7 @@ class SimbgBusinessFlowTests {
                 .build();
     }
 
-    private CreateDetailPesananRequest detail(String bahanId, double jumlah, double hargaSatuan) {
+    private CreateDetailPesananRequest detail(String bahanId, long jumlah, long hargaSatuan) {
         return CreateDetailPesananRequest.builder()
                 .bahanBakuId(bahanId)
                 .jumlahDipesan(jumlah)
