@@ -215,7 +215,6 @@ public class DataSeeder implements CommandLineRunner {
 
             MutasiStok mutasi =
                     MutasiStok.builder()
-                            .id(IdFactory.generateId(TipeModel.MUTASI_STOK, i))
                             .batchPersediaan(batch)
                             .tanggalMutasi(penerimaan.getTanggalTerima())
                             .jenis(Jenis.MASUK)
@@ -228,7 +227,7 @@ public class DataSeeder implements CommandLineRunner {
                             .dilakukanOleh("SISTEM")
                             .namaPelaku("SISTEM")
                             .build();
-            mutasiStokRepository.save(mutasi);
+            mutasiStokRepository.insert(mutasi);
         }
     }
 }

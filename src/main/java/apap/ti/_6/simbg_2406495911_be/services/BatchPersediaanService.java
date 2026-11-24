@@ -1,6 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.services;
 
 import apap.ti._6.simbg_2406495911_be.dto.requests.batchpersediaan.KeluarkanPersediaanRequest;
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.BatchPersediaanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.MasaSimpanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanDetailResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanSummaryResponse;
@@ -18,7 +19,7 @@ public interface BatchPersediaanService {
 
     public List<MasaSimpanResponse> findAllPersediaanByMasaSimpan();
 
-    public BatchPersediaan findExpiredBatchById(String id);
+    public BatchPersediaanResponse findExpiredBatchById(String id);
 
     public void keluarkanStokKadaluarsa(String id, KeluarkanPersediaanRequest request);
 }

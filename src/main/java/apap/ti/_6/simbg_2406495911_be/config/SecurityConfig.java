@@ -1,5 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.config;
 
+import apap.ti._6.simbg_2406495911_be.controllers.BatchPersediaanController;
+import apap.ti._6.simbg_2406495911_be.controllers.MutasiStokController;
 import apap.ti._6.simbg_2406495911_be.controllers.PemasokController;
 import apap.ti._6.simbg_2406495911_be.controllers.PenerimaanBarangController;
 import apap.ti._6.simbg_2406495911_be.controllers.PesananPembelianController;
@@ -164,6 +166,10 @@ public class SecurityConfig {
                 new WebExpressionAuthorizationManager(PesananPembelianController.WRITE_ACCESS);
         WebExpressionAuthorizationManager penerimaanWriteAccess =
                 new WebExpressionAuthorizationManager(PenerimaanBarangController.WRITE_ACCESS);
+        WebExpressionAuthorizationManager mutasiWriteAccess =
+                new WebExpressionAuthorizationManager(MutasiStokController.WRITE_ACCESS);
+        WebExpressionAuthorizationManager expiredWriteAccess =
+                new WebExpressionAuthorizationManager(BatchPersediaanController.WRITE_ACCESS);
         return http.addFilter(webConfig.corsFilter(mapper))
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(
@@ -185,6 +191,11 @@ public class SecurityConfig {
                                         .access(pesananWriteAccess)
                                         .requestMatchers(HttpMethod.POST, "/penerimaan/create")
                                         .access(penerimaanWriteAccess)
+                                        .requestMatchers(HttpMethod.POST, "/mutasi/adjustment")
+                                        .access(mutasiWriteAccess)
+                                        .requestMatchers(
+                                                HttpMethod.PUT, "/persediaan/batch/{id}/expired")
+                                        .access(expiredWriteAccess)
                                         .requestMatchers(HttpMethod.GET, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS)

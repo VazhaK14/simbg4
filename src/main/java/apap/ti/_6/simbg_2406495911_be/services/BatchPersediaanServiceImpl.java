@@ -1,6 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.services;
 
 import apap.ti._6.simbg_2406495911_be.dto.requests.batchpersediaan.KeluarkanPersediaanRequest;
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.BatchPersediaanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.MasaSimpanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanDetailResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanSummaryResponse;
@@ -8,6 +9,7 @@ import apap.ti._6.simbg_2406495911_be.enums.batchpersediaan.StatusMasaSimpan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.exceptions.batchpersediaan.BatchPersediaanNotFoundException;
+import apap.ti._6.simbg_2406495911_be.exceptions.batchpersediaan.InvalidBatchPersediaanRequestException;
 import apap.ti._6.simbg_2406495911_be.exceptions.batchpersediaan.InvalidBatchPersediaanStateException;
 import apap.ti._6.simbg_2406495911_be.exceptions.batchpersediaan.ListBatchPersediaanNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
@@ -23,6 +25,7 @@ import jakarta.transaction.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
@@ -56,7 +59,6 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
         String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
         List<BatchPersediaan> batches = findBatches(effectiveDapurId);
         LocalDate today = LocalDate.now();
-        batches.forEach(batch -> updateStatus(batch, today));
         Map<String, List<BatchPersediaan>> grouped =
                 batches.stream()
                         .sorted(
@@ -73,7 +75,7 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
                                         java.util.stream.Collectors.toList()));
 
         return grouped.values().stream()
-                .map(this::toSummary)
+                .map(group -> toSummary(group, today))
                 .filter(
                         summary ->
                                 kategori == null
@@ -87,20 +89,20 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
 
     @Override
     public PersediaanDetailResponse findDetail(String dapurId, String bahanId) {
+        DapurScope.current().requireAccess(dapurId);
         List<BatchPersediaan> batches =
                 batchPersediaanRepository.findAllByDapurIdAndBahanBakuId(dapurId, bahanId).stream()
-                        .sorted(Comparator.comparing(BatchPersediaan::getTanggalKadaluarsa))
+                        .sorted(Comparator.comparing(BatchPersediaan::getTanggalKadaluarsa)
+                                .thenComparing(BatchPersediaan::getId))
                         .toList();
         if (batches.isEmpty()) {
             throw new ListBatchPersediaanNotFoundException(dapurId, bahanId);
         }
-        DapurScope.current().requireAccess(dapurId);
         LocalDate today = LocalDate.now();
-        batches.forEach(batch -> updateStatus(batch, today));
         List<String> batchIds = batches.stream().map(BatchPersediaan::getId).toList();
         return PersediaanDetailResponse.builder()
-                .persediaan(toSummary(batches))
-                .batch(batches.stream().map(BatchPersediaan::toResponse).toList())
+                .persediaan(toSummary(batches, today))
+                .batch(batches.stream().map(batch -> toBatchResponse(batch, today)).toList())
                 .historiMutasi(
                         mutasiStokRepository.findAllByBatchPersediaanIdIn(batchIds).stream()
                                 .sorted(
@@ -124,14 +126,7 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
     public List<MasaSimpanResponse> findAllPersediaanByMasaSimpan() {
         LocalDate today = LocalDate.now();
         List<BatchPersediaan> batches = findBatches(DapurScope.current().dapurId());
-        batches.forEach(batch -> updateStatus(batch, today));
         return batches.stream()
-                .filter(batch -> batch.getStatusMasaSimpan() != StatusMasaSimpan.HABIS)
-                .sorted(
-                        Comparator.comparingInt(
-                                        (BatchPersediaan batch) ->
-                                                statusPriority(batch.getStatusMasaSimpan()))
-                                .thenComparing(BatchPersediaan::getTanggalKadaluarsa))
                 .map(
                         batch ->
                                 MasaSimpanResponse.builder()
@@ -145,32 +140,43 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
                                                 ChronoUnit.DAYS.between(
                                                         today, batch.getTanggalKadaluarsa()))
                                         .stokTersedia(batch.getStokTersedia())
-                                        .statusMasaSimpan(batch.getStatusMasaSimpan())
+                                        .statusMasaSimpan(statusAt(batch, today))
                                         .build())
+                .filter(batch -> batch.getStatusMasaSimpan() != StatusMasaSimpan.HABIS)
+                .sorted(Comparator.comparingInt(
+                                (MasaSimpanResponse batch) -> statusPriority(batch.getStatusMasaSimpan()))
+                        .thenComparing(MasaSimpanResponse::getTanggalKadaluarsa)
+                        .thenComparing(MasaSimpanResponse::getBatchId))
                 .toList();
     }
 
     @Override
-    public BatchPersediaan findExpiredBatchById(String id) {
+    public BatchPersediaanResponse findExpiredBatchById(String id) {
         BatchPersediaan batch = findById(id);
-        updateStatus(batch, LocalDate.now());
-        if (batch.getStatusMasaSimpan() != StatusMasaSimpan.KADALUWARSA
-                || batch.getStokTersedia() <= 0) {
+        LocalDate today = LocalDate.now();
+        requireExpiredStock(batch, today);
+        return toBatchResponse(batch, today);
+    }
+
+    private void requireExpiredStock(BatchPersediaan batch, LocalDate today) {
+        if (statusAt(batch, today) != StatusMasaSimpan.KADALUWARSA) {
             throw new InvalidBatchPersediaanStateException(
                     "Batch belum kadaluarsa atau tidak memiliki stok tersedia!");
         }
-        return batch;
     }
 
     @Override
     public void keluarkanStokKadaluarsa(String id, KeluarkanPersediaanRequest request) {
-        BatchPersediaan batch = findExpiredBatchById(id);
-        if (request.getJumlahKeluar() <= 0) {
-            throw new InvalidBatchPersediaanStateException(
+        BatchPersediaan batch = batchPersediaanRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new BatchPersediaanNotFoundException(id));
+        DapurScope.current().requireAccess(batch.getDapur().getId());
+        requireExpiredStock(batch, LocalDate.now());
+        if (!Double.isFinite(request.getJumlahKeluar()) || request.getJumlahKeluar() <= 0) {
+            throw new InvalidBatchPersediaanRequestException(
                     "Jumlah stok yang dikeluarkan harus lebih dari 0!");
         }
         if (request.getJumlahKeluar() > batch.getStokTersedia()) {
-            throw new InvalidBatchPersediaanStateException(
+            throw new InvalidBatchPersediaanRequestException(
                     "Jumlah stok yang dikeluarkan tidak boleh melebihi stok tersedia!");
         }
         mutasiStokService.createMutasiStok(
@@ -184,12 +190,10 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
 
     @Scheduled(cron = "0 0 * * * *")
     public void perbaruiStatusMasaSimpan() {
-        refreshStatuses();
-    }
-
-    private void refreshStatuses() {
         LocalDate today = LocalDate.now();
-        batchPersediaanRepository.findAll().forEach(batch -> updateStatus(batch, today));
+        batchPersediaanRepository.updateStatusMasaSimpan(
+                today, today.plusDays(7), StatusMasaSimpan.HABIS, StatusMasaSimpan.KADALUWARSA,
+                StatusMasaSimpan.MENDEKATI_KADALUWARSA, StatusMasaSimpan.AMAN);
     }
 
     private List<BatchPersediaan> findBatches(String dapurId) {
@@ -198,23 +202,27 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
                 : batchPersediaanRepository.findAllByDapurId(dapurId);
     }
 
-    private void updateStatus(BatchPersediaan batch, LocalDate today) {
-        batch.setStatusMasaSimpan(
-                MasaSimpanUtil.determineStatus(
-                        batch.getStokTersedia(), batch.getTanggalKadaluarsa(), today));
+    private StatusMasaSimpan statusAt(BatchPersediaan batch, LocalDate today) {
+        return MasaSimpanUtil.determineStatus(batch.getStokTersedia(), batch.getTanggalKadaluarsa(), today);
     }
 
-    private PersediaanSummaryResponse toSummary(List<BatchPersediaan> batches) {
+    private BatchPersediaanResponse toBatchResponse(BatchPersediaan batch, LocalDate today) {
+        BatchPersediaanResponse response = batch.toResponse();
+        response.setStatusMasaSimpan(statusAt(batch, today));
+        return response;
+    }
+
+    private PersediaanSummaryResponse toSummary(List<BatchPersediaan> batches, LocalDate today) {
         BatchPersediaan first = batches.getFirst();
-        double totalStok =
+        BigDecimal totalStok =
                 batches.stream()
-                        .filter(
-                                batch ->
-                                        batch.getStatusMasaSimpan() == StatusMasaSimpan.AMAN
-                                                || batch.getStatusMasaSimpan()
-                                                        == StatusMasaSimpan.MENDEKATI_KADALUWARSA)
-                        .mapToDouble(BatchPersediaan::getStokTersedia)
-                        .sum();
+                        .filter(batch -> {
+                            StatusMasaSimpan status = statusAt(batch, today);
+                            return status == StatusMasaSimpan.AMAN
+                                    || status == StatusMasaSimpan.MENDEKATI_KADALUWARSA;
+                        })
+                        .map(batch -> BigDecimal.valueOf(batch.getStokTersedia()))
+                        .reduce(BigDecimal.ZERO, BigDecimal::add);
         double stokMinimum = first.getBahanBaku().getStokMinimum();
         return PersediaanSummaryResponse.builder()
                 .id(first.getId())
@@ -224,9 +232,9 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
                 .namaBahan(first.getBahanBaku().getNama())
                 .kategori(first.getBahanBaku().getKategori())
                 .satuan(first.getBahanBaku().getSatuan())
-                .totalStokTersedia(totalStok)
+                .totalStokTersedia(totalStok.doubleValue())
                 .stokMinimum(stokMinimum)
-                .kondisiStok(totalStok > stokMinimum ? "AMAN" : "STOK_RENDAH")
+                .kondisiStok(totalStok.compareTo(BigDecimal.valueOf(stokMinimum)) > 0 ? "AMAN" : "STOK_RENDAH")
                 .build();
     }
 

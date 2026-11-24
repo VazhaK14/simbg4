@@ -27,4 +27,8 @@ public class BatchPersediaanResponse {
     private double stokAwal;
     private double stokTersedia;
     private StatusMasaSimpan statusMasaSimpan;
+
+    public LocalDate getTanggalKedaluwarsa() {
+        return tanggalKadaluarsa;
+    }
 }

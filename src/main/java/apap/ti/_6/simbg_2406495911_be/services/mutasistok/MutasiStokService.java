@@ -8,7 +8,11 @@ import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import java.util.List;
 
 public interface MutasiStokService {
-    public List<MutasiStok> findAll();
+    public default List<MutasiStok> findAll() {
+        return findAll(null, null, null, null);
+    }
+
+    public List<MutasiStok> findAll(String dapurId, String bahanBakuId, Jenis jenis, Alasan alasan);
 
     public MutasiStok findById(String id);
 

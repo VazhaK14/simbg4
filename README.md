@@ -443,6 +443,8 @@ Aturan penting:
 | `GET`  | `/persediaan/batch/{batchId}/expired` | Mengambil batch kedaluwarsa yang masih mempunyai stok.                                                                                              |
 | `PUT`  | `/persediaan/batch/{batchId}/expired` | Mengeluarkan stok kedaluwarsa dan membuat mutasi keluar.                                                                                            |
 
+`AHLI_GIZI` dapat membaca daftar dan detail persediaan dalam dapurnya. Prioritas masa simpan dapat dibaca oleh `ADMIN`, `KOORDINATOR_BGN`, `KEPALA_SPPG`, dan `PETUGAS_SPPG`. Pengeluaran stok kedaluwarsa khusus `ADMIN` dan `PETUGAS_SPPG`.
+
 Contoh penggunaan filter daftar persediaan:
 
 ```text
@@ -453,18 +455,18 @@ Payload pengeluaran stok kedaluwarsa:
 
 ```json
 {
-  "jumlahKeluar": 1,
+  "jumlah": 1,
   "keterangan": "Stok kedaluwarsa dimusnahkan"
 }
 ```
 
-`jumlahKeluar` harus lebih dari nol dan tidak boleh melebihi stok tersedia. Batch habis tidak muncul pada prioritas masa simpan, tetapi tetap tersimpan dalam histori.
+`jumlah` harus lebih dari nol dan tidak boleh melebihi stok tersedia. Nama lama `jumlahKeluar` juga diterima. Batch habis tetap tersedia di detail dan histori. Batch tersebut tidak ditampilkan di prioritas masa simpan.
 
 ### 4.8 Mutasi stok
 
 | Method | Endpoint             | Keterangan                                      |
 | ------ | -------------------- | ----------------------------------------------- |
-| `GET`  | `/mutasi`            | Seluruh mutasi, diurutkan dari tanggal terbaru. |
+| `GET`  | `/mutasi`            | Riwayat dari tanggal terbaru, dengan filter `dapurId`, `bahanBakuId`, `jenis`, dan `alasan`. |
 | `POST` | `/mutasi/adjustment` | Membuat penyesuaian stok masuk atau keluar.     |
 
 Payload penyesuaian:
@@ -472,12 +474,16 @@ Payload penyesuaian:
 ```json
 {
   "dapurId": "DPR0001",
-  "bahanId": "BAH0001",
+  "bahanBakuId": "BAH0001",
   "batchId": "BAT0001",
-  "jenisPenyesuaian": "MASUK",
+  "jenis": "MASUK",
   "jumlah": 10,
   "keterangan": "Penyesuaian berdasarkan hasil stock opname"
 }
 ```
 
-`jenisPenyesuaian` menerima `MASUK` atau `KELUAR`. Jumlah harus lebih dari nol, batch harus sesuai dengan dapur dan bahan, dan mutasi keluar tidak boleh menyebabkan stok negatif. Histori mutasi tidak diubah atau dihapus; koreksi dibuat melalui mutasi baru.
+`jenis` menerima `MASUK` atau `KELUAR`. Nama lama `bahanId` dan `jenisPenyesuaian` juga diterima. Payload invalid menghasilkan `400`. Mutasi keluar yang melebihi stok pada penyesuaian menghasilkan `409`. Riwayat menyertakan pelaku dan mendukung alasan `PENERIMAAN`, `PENYESUAIAN`, `KEDALUWARSA`, dan `PEMAKAIAN`.
+
+Saat aplikasi mulai dengan `ddl-auto=update`, skema PostgreSQL lama diperbarui agar kolom alasan juga menerima `PEMAKAIAN`. API menggunakan ejaan `KEDALUWARSA` dan `MENDEKATI_KEDALUWARSA` untuk respons.
+
+Saat sequence mutasi dibuat, nomor awal diambil dari nomor terbesar pada ID mutasi yang sudah tersimpan ditambah satu. Penerimaan, penyesuaian, pengeluaran kedaluwarsa, dan data contoh memakai sequence yang sama. Format ID `MUT...` tetap berlaku setelah restart.

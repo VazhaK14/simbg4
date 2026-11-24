@@ -24,20 +24,19 @@ public interface BatchPersediaanRepository extends JpaRepository<BatchPersediaan
     public List<BatchPersediaan> findAllByDapurIdAndBahanBakuId(String dapurId, String bahanBakuId);
 
     @Modifying
-    @Query(
-            "UPDATE BatchPersediaan bp SET bp.statusMasaSimpan = 'KADALUWARSA' "
-                    + "WHERE bp.statusMasaSimpan = 'AMAN' AND bp.tanggalKadaluarsa <= :now")
-    public void perbaruiStatusKadaluarsa(@Param("now") LocalDate now);
-
-    @Modifying
-    @Query(
-            "UPDATE BatchPersediaan bp SET bp.statusMasaSimpan = "
-                    + "'MENDEKATI_KADALUWARSA' "
-                    + "WHERE bp.stokTersedia > 0 "
-                    + "AND bp.tanggalKadaluarsa > :startDate "
-                    + "AND bp.tanggalKadaluarsa < :endDate")
-    public void perbaruiStatusMendekatiKadaluwarsa(
-            @Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate);
+    @Query("""
+            UPDATE BatchPersediaan b
+            SET b.statusMasaSimpan = CASE
+                WHEN b.stokTersedia <= 0 THEN :habis
+                WHEN b.tanggalKadaluarsa <= :today THEN :kedaluwarsa
+                WHEN b.tanggalKadaluarsa <= :threshold THEN :mendekati
+                ELSE :aman
+            END
+            """)
+    public void updateStatusMasaSimpan(
+            @Param("today") LocalDate today, @Param("threshold") LocalDate threshold,
+            @Param("habis") StatusMasaSimpan habis, @Param("kedaluwarsa") StatusMasaSimpan kedaluwarsa,
+            @Param("mendekati") StatusMasaSimpan mendekati, @Param("aman") StatusMasaSimpan aman);
 
     public Optional<BatchPersediaan> findByIdAndStatusMasaSimpan(
             String id, StatusMasaSimpan statusMasaSimpan);

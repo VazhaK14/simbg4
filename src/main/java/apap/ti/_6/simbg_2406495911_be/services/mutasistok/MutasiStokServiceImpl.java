@@ -1,10 +1,10 @@
 package apap.ti._6.simbg_2406495911_be.services.mutasistok;
 
 import apap.ti._6.simbg_2406495911_be.dto.requests.mutasistok.CreatePenyesuaianStokRequest;
-import apap.ti._6.simbg_2406495911_be.enums.TipeModel;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.exceptions.batchpersediaan.BatchPersediaanNotFoundException;
+import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.InvalidMutasiStokRequestException;
 import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.InvalidMutasiStokStateException;
 import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.MutasiStokNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
@@ -12,7 +12,6 @@ import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
 import apap.ti._6.simbg_2406495911_be.security.DapurScope;
-import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
 
 import jakarta.transaction.Transactional;
@@ -42,13 +41,22 @@ public class MutasiStokServiceImpl implements MutasiStokService {
         this.mutasiPersediaanFactory = mutasiPersediaanFactory;
     }
 
-    public List<MutasiStok> findAll() {
-        String dapurId = DapurScope.current().dapurId();
-        List<MutasiStok> mutasi = dapurId == null
+    public List<MutasiStok> findAll(String dapurId, String bahanBakuId, Jenis jenis, Alasan alasan) {
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return List.of();
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        List<MutasiStok> mutasi = effectiveDapurId == null
                 ? mutasiStokRepository.findAll()
-                : mutasiStokRepository.findAllByBatchPersediaan_DapurId(dapurId);
+                : mutasiStokRepository.findAllByBatchPersediaan_DapurId(effectiveDapurId);
         return mutasi.stream()
-                .sorted(Comparator.comparing(MutasiStok::getTanggalMutasi).reversed())
+                .filter(entry -> bahanBakuId == null
+                        || bahanBakuId.equals(entry.getBatchPersediaan().getBahanBaku().getId()))
+                .filter(entry -> jenis == null || jenis == entry.getJenis())
+                .filter(entry -> alasan == null || alasan == entry.getAlasan())
+                .sorted(Comparator.comparing(MutasiStok::getTanggalMutasi).reversed()
+                        .thenComparing(MutasiStok::getId, Comparator.reverseOrder()))
                 .toList();
     }
 
@@ -61,15 +69,20 @@ public class MutasiStokServiceImpl implements MutasiStokService {
     }
 
     public MutasiStok createPenyesuaianStok(CreatePenyesuaianStokRequest request) {
-        BatchPersediaan batch = findBatchForUpdate(request.getBatchId());
         DapurScope.current().requireAccess(request.getDapurId());
+        BatchPersediaan batch;
+        try {
+            batch = findBatchForUpdate(request.getBatchId());
+        } catch (BatchPersediaanNotFoundException exception) {
+            throw new InvalidMutasiStokRequestException(exception.getMessage());
+        }
         if (!batch.getDapur().getId().equals(request.getDapurId())
                 || !batch.getBahanBaku().getId().equals(request.getBahanId())) {
-            throw new InvalidMutasiStokStateException(
+            throw new InvalidMutasiStokRequestException(
                     "Batch yang dipilih harus berasal dari dapur dan bahan yang sesuai!");
         }
         if (request.getKeterangan() == null || request.getKeterangan().isBlank()) {
-            throw new InvalidMutasiStokStateException(
+            throw new InvalidMutasiStokRequestException(
                     "Keterangan wajib diisi untuk penyesuaian stok!");
         }
         return createMutasi(
@@ -100,10 +113,10 @@ public class MutasiStokServiceImpl implements MutasiStokService {
             String referensiId,
             String keterangan) {
         if (jenis == null || alasan == null) {
-            throw new InvalidMutasiStokStateException("Jenis dan alasan mutasi wajib diisi!");
+            throw new InvalidMutasiStokRequestException("Jenis dan alasan mutasi wajib diisi!");
         }
-        if (jumlah <= 0) {
-            throw new InvalidMutasiStokStateException("Jumlah mutasi harus lebih dari 0!");
+        if (!Double.isFinite(jumlah) || jumlah <= 0) {
+            throw new InvalidMutasiStokRequestException("Jumlah mutasi harus berupa angka terbatas lebih dari 0!");
         }
         if (jenis == Jenis.KELUAR && jumlah > batch.getStokTersedia()) {
             throw new InvalidMutasiStokStateException(
@@ -113,8 +126,9 @@ public class MutasiStokServiceImpl implements MutasiStokService {
         double stokSebelum = batch.getStokTersedia();
         MutasiPersediaan mutasiPersediaan = mutasiPersediaanFactory.get(jenis);
         double stokSesudah = mutasiPersediaan.hitungStokSesudah(batch, jumlah);
-        String lastId =
-                mutasiStokRepository.findTopByOrderByIdDesc().map(MutasiStok::getId).orElse(null);
+        if (!Double.isFinite(stokSesudah)) {
+            throw new InvalidMutasiStokRequestException("Total stok melebihi batas penyimpanan!");
+        }
         String dilakukanOleh = "SISTEM";
         String namaPelaku = "SISTEM";
         if (SecurityContextHolder.getContext().getAuthentication() instanceof
@@ -124,7 +138,6 @@ public class MutasiStokServiceImpl implements MutasiStokService {
         }
         MutasiStok mutasi =
                 MutasiStok.builder()
-                        .id(IdFactory.generateNextId(TipeModel.MUTASI_STOK, lastId))
                         .batchPersediaan(batch)
                         .tanggalMutasi(LocalDateTime.now())
                         .jenis(jenis)
@@ -142,7 +155,7 @@ public class MutasiStokServiceImpl implements MutasiStokService {
         batch.setStatusMasaSimpan(
                 MasaSimpanUtil.determineStatus(
                         stokSesudah, batch.getTanggalKadaluarsa(), LocalDate.now()));
-        return mutasiStokRepository.save(mutasi);
+        return mutasiStokRepository.insert(mutasi);
     }
 
     private BatchPersediaan findBatchForUpdate(String id) {

@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -25,13 +26,20 @@ import java.util.List;
 @RestController
 @RequestMapping("/persediaan")
 public class BatchPersediaanController {
-    private BatchPersediaanService batchPersediaanService;
+    private static final String STOCK_READ_ACCESS =
+            "hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG', 'AHLI_GIZI')";
+    private static final String MASA_SIMPAN_ACCESS =
+            "hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')";
+    public static final String WRITE_ACCESS = "hasAnyRole('ADMIN', 'PETUGAS_SPPG')";
+
+    private final BatchPersediaanService batchPersediaanService;
 
     public BatchPersediaanController(BatchPersediaanService batchPersediaanService) {
         this.batchPersediaanService = batchPersediaanService;
     }
 
     @GetMapping
+    @PreAuthorize(STOCK_READ_ACCESS)
     public ResponseEntity<BaseResponse<PersediaanSummaryResponse>> findAll(
             @RequestParam(required = false) String dapurId,
             @RequestParam(required = false) String kategori,
@@ -39,12 +47,13 @@ public class BatchPersediaanController {
         return ResponseEntity.ok(
                 BaseResponse.<PersediaanSummaryResponse>builder()
                         .status(HttpStatus.OK.value())
-                        .message("Semua Persediaan Ditampilkan")
+                        .message("Success")
                         .data(batchPersediaanService.findAll(dapurId, kategori, kondisi))
                         .build());
     }
 
     @GetMapping("/{dapurId}/{bahanId}")
+    @PreAuthorize(STOCK_READ_ACCESS)
     public ResponseEntity<BaseResponse<PersediaanDetailResponse>> findByDapurIdAndBahanId(
             @PathVariable String dapurId, @PathVariable String bahanId) {
         return ResponseEntity.ok(
@@ -56,16 +65,18 @@ public class BatchPersediaanController {
     }
 
     @GetMapping("/masa-simpan")
+    @PreAuthorize(MASA_SIMPAN_ACCESS)
     public ResponseEntity<BaseResponse<MasaSimpanResponse>> findAllPersediaanByMasaSimpan() {
         return ResponseEntity.ok(
                 BaseResponse.<MasaSimpanResponse>builder()
                         .status(HttpStatus.OK.value())
-                        .message("Semua Persediaan Berdasarkan Masa Simpan Ditampilkan")
+                        .message("Success")
                         .data(batchPersediaanService.findAllPersediaanByMasaSimpan())
                         .build());
     }
 
     @PutMapping("/batch/{id}/expired")
+    @PreAuthorize(WRITE_ACCESS)
     public ResponseEntity<BaseResponse<Void>> keluarkanStokKadaluarsa(
             @PathVariable String id, @Valid @RequestBody KeluarkanPersediaanRequest request) {
         batchPersediaanService.keluarkanStokKadaluarsa(id, request);
@@ -77,17 +88,14 @@ public class BatchPersediaanController {
     }
 
     @GetMapping("/batch/{id}/expired")
+    @PreAuthorize(STOCK_READ_ACCESS)
     public ResponseEntity<BaseResponse<BatchPersediaanResponse>> findExpiredBatchById(
             @PathVariable String id) {
         return ResponseEntity.ok(
                 BaseResponse.<BatchPersediaanResponse>builder()
                         .status(HttpStatus.OK.value())
                         .message("Stok Kadaluarsa Berhasil Ditampilkan!")
-                        .data(
-                                List.of(
-                                        batchPersediaanService
-                                                .findExpiredBatchById(id)
-                                                .toResponse()))
+                        .data(List.of(batchPersediaanService.findExpiredBatchById(id)))
                         .build());
     }
 }
