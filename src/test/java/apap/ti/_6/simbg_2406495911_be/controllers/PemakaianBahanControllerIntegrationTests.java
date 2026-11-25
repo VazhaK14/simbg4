@@ -1,4 +1,4 @@
-package apap.ti._6.simbg_2406495911_be;
+package apap.ti._6.simbg_2406495911_be.controllers;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -26,6 +26,7 @@ import jakarta.persistence.EntityManager;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -46,6 +47,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 import javax.crypto.spec.SecretKeySpec;
+
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
@@ -59,11 +61,12 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Function;
 
+@Tag("integration")
 @SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:menu-tersedia;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 @ActiveProfiles("test")
 @AutoConfigureMockMvc
 @Transactional
-class MenuSiklusTersediaTests {
+class PemakaianBahanControllerIntegrationTests {
     private static final String TANGGAL = "2026-11-24";
     private static final String PATH = "/api/pemakaian/menu-tersedia";
     private static final String LIST_PATH = "/api/pemakaian";

@@ -1,9 +1,7 @@
-package apap.ti._6.simbg_2406495911_be;
+package apap.ti._6.simbg_2406495911_be.services.pemakaian;
 
 import static org.hamcrest.Matchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -14,133 +12,20 @@ import apap.ti._6.simbg_2406495911_be.enums.batchpersediaan.StatusMasaSimpan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.enums.pemakaian.StatusPemakaian;
-import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.InvalidMutasiStokRequestException;
-import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
-import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
-import apap.ti._6.simbg_2406495911_be.models.DetailPemakaianBahan;
-import apap.ti._6.simbg_2406495911_be.models.DetailPenerimaanBarang;
-import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.models.PemakaianBahan;
-import apap.ti._6.simbg_2406495911_be.repositories.BahanBakuRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.DapurRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.DetailPemakaianBahanRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.DetailPenerimaanBarangRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
-import apap.ti._6.simbg_2406495911_be.repositories.PemakaianBahanRepository;
-import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
-import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
+import apap.ti._6.simbg_2406495911_be.support.PemakaianBahanIntegrationTestSupport;
 
-import com.nimbusds.jose.jwk.source.ImmutableSecret;
-
-import jakarta.persistence.EntityManager;
-
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.JwsHeader;
-import org.springframework.security.oauth2.jwt.JwtClaimsSet;
-import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.transaction.TestTransaction;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
-import org.springframework.transaction.annotation.Transactional;
 
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
-@SpringBootTest(properties = {
-    "spring.datasource.url=jdbc:h2:mem:pemakaian-lifecycle;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
-    "app.seed.enabled=true",
-    "app.integration.simbg1.url=http://127.0.0.1:1",
-    "app.integration.simbg3.url=http://127.0.0.1:1"
-})
-@ActiveProfiles("test")
-@AutoConfigureMockMvc
-@Transactional
-class PemakaianBahanLifecycleTests {
-    private static final String PEMAKAIAN = "/api/pemakaian";
-    private static final String DAPUR = "DPR0001";
-    private static final String DAPUR_LAIN = "DPR0002";
-
-    @Autowired private MockMvc mockMvc;
-    @Autowired private BahanBakuRepository bahanBakuRepository;
-    @Autowired private BatchPersediaanRepository batchRepository;
-    @Autowired private DapurRepository dapurRepository;
-    @Autowired private DetailPenerimaanBarangRepository penerimaanDetailRepository;
-    @Autowired private DetailPemakaianBahanRepository detailRepository;
-    @Autowired private PemakaianBahanRepository pemakaianRepository;
-    @Autowired private MutasiStokRepository mutasiRepository;
-    @Autowired private MutasiStokService mutasiStokService;
-    @Autowired private EntityManager entityManager;
-    @Value("${app.jwt.secret}") private String jwtSecret;
-    @Value("${app.jwt.issuer}") private String jwtIssuer;
-
-    @Test
-    void seededStockHasAnOpeningMutationRecordedBySystem() {
-        List<MutasiStok> mutations = mutasiRepository.findAll();
-
-        assertEquals(3, mutations.size());
-        for (MutasiStok mutasi : mutations) {
-            BatchPersediaan batch = mutasi.getBatchPersediaan();
-            assertEquals(Jenis.MASUK, mutasi.getJenis());
-            assertEquals(Alasan.PENERIMAAN, mutasi.getAlasan());
-            assertEquals("SISTEM", mutasi.getDilakukanOleh());
-            assertEquals("SISTEM", mutasi.getNamaPelaku());
-            assertEquals(batch.getDetailPenerimaanBarang().getId(), mutasi.getReferensiId());
-            assertEquals(0, mutasi.getStokSebelum());
-            assertEquals(batch.getStokAwal(), mutasi.getJumlah());
-            assertEquals(batch.getStokTersedia(), mutasi.getStokSesudah());
-        }
-    }
-
-    @Test
-    void usageMutationRequiresMatchingDetailBeforeChangingStock() {
-        BatchPersediaan batch = batchRepository.findById("BAT0002").orElseThrow();
-        PemakaianBahan pemakaian = savePemakaian("PMK9101", DAPUR, StatusPemakaian.DRAFT);
-        saveDetail("DPM9101", pemakaian, "BAH0001", 2);
-        long originalMutations = mutasiRepository.count();
-        double originalStock = batch.getStokTersedia();
-
-        for (String invalidReference : List.of(pemakaian.getId(), "DPM9101")) {
-            assertThrows(InvalidMutasiStokRequestException.class,
-                    () -> mutasiStokService.createMutasiStok(
-                            batch.getId(), Jenis.KELUAR, 1, Alasan.PEMAKAIAN, invalidReference, null));
-        }
-        assertEquals(originalStock, batch.getStokTersedia());
-        assertEquals(originalMutations, mutasiRepository.count());
-    }
-
-    @Test
-    void rollbackRestoresBatchAndDiscardsMutation() {
-        String batchId = "BAT0002";
-        BatchPersediaan batch = batchRepository.findById(batchId).orElseThrow();
-        double originalStock = batch.getStokTersedia();
-        StatusMasaSimpan originalStatus = batch.getStatusMasaSimpan();
-        MutasiStok mutation = mutasiStokService.createMutasiStok(
-                batchId, Jenis.KELUAR, originalStock, Alasan.PENYESUAIAN, null, "Uji rollback");
-        entityManager.flush();
-        assertEquals(StatusMasaSimpan.HABIS, batch.getStatusMasaSimpan());
-
-        TestTransaction.flagForRollback();
-        TestTransaction.end();
-
-        BatchPersediaan restored = batchRepository.findById(batchId).orElseThrow();
-        assertEquals(originalStock, restored.getStokTersedia());
-        assertEquals(originalStatus, restored.getStatusMasaSimpan());
-        assertTrue(mutasiRepository.findById(mutation.getId()).isEmpty());
-    }
-
+@Tag("integration")
+class PemakaianBahanLifecycleServiceImplIntegrationTests extends PemakaianBahanIntegrationTestSupport {
     @Test
     void detailUsesStoredDataAndRecalculatesStockWithKitchenScope() throws Exception {
         PemakaianBahan draft = savePemakaian("PMK9101", DAPUR, StatusPemakaian.DRAFT);
@@ -228,36 +113,6 @@ class PemakaianBahanLifecycleTests {
         mockMvc.perform(konfirmasi(draft.getId(), "ADMIN", null)).andExpect(status().isConflict());
         mockMvc.perform(batalkan(draft.getId(), "Koreksi", "ADMIN", null)).andExpect(status().isConflict());
         assertEquals(originalMutasi + 5, mutasiRepository.count());
-    }
-
-    @Test
-    void stockEligibilityRequiresUsableStatusPositiveQuantityAndFutureExpiry() throws Exception {
-        LocalDate today = LocalDate.now();
-        saveBatch("BAT9110", today.plusDays(3), today.minusDays(1), 10)
-                .setStatusMasaSimpan(StatusMasaSimpan.KADALUWARSA);
-        saveBatch("BAT9111", today.plusDays(4), today.minusDays(1), 10)
-                .setStatusMasaSimpan(StatusMasaSimpan.HABIS);
-        saveBatch("BAT9112", today, today.minusDays(1), 10)
-                .setStatusMasaSimpan(StatusMasaSimpan.AMAN);
-        saveBatch("BAT9113", today.plusDays(5), today.minusDays(1), 0)
-                .setStatusMasaSimpan(StatusMasaSimpan.MENDEKATI_KADALUWARSA);
-        PemakaianBahan draft = savePemakaian("PMK9101", DAPUR, StatusPemakaian.DRAFT);
-        saveDetail("DPM9101", draft, "BAH0001", 3);
-        long originalMutasi = mutasiRepository.count();
-
-        mockMvc.perform(detailRequest(draft.getId(), "ADMIN", null))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].detail[0].stokLayak").value(0))
-                .andExpect(jsonPath("$.data[0].detail[0].kekurangan").value(3));
-        mockMvc.perform(konfirmasi(draft.getId(), "ADMIN", null))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.data[0].stokLayak").value(0))
-                .andExpect(jsonPath("$.data[0].kurang").value(3));
-        assertEquals(originalMutasi, mutasiRepository.count());
-        assertEquals(10, batchRepository.findById("BAT9110").orElseThrow().getStokTersedia());
-        assertEquals(10, batchRepository.findById("BAT9111").orElseThrow().getStokTersedia());
-        assertEquals(10, batchRepository.findById("BAT9112").orElseThrow().getStokTersedia());
-        assertEquals(0, batchRepository.findById("BAT9113").orElseThrow().getStokTersedia());
     }
 
     @Test
@@ -361,59 +216,5 @@ class PemakaianBahanLifecycleTests {
         }
         mockMvc.perform(konfirmasi(draft.getId(), "PETUGAS_SPPG", DAPUR_LAIN)).andExpect(status().isForbidden());
         mockMvc.perform(konfirmasi("PMK9999", "ADMIN", null)).andExpect(status().isNotFound());
-    }
-
-    private PemakaianBahan savePemakaian(String id, String dapur, StatusPemakaian status) {
-        return pemakaianRepository.save(PemakaianBahan.builder()
-                .id(id).dapur(dapurRepository.findById(dapur).orElseThrow()).menuSiklusId("MSK0001")
-                .namaMenu("Menu Uji").tanggalProduksi(LocalDate.now()).jumlahPorsi(100)
-                .status(status).dibuatOleh("akun-pembuat").namaPembuat("Pembuat").build());
-    }
-
-    private void saveDetail(String id, PemakaianBahan pemakaian, String bahanId, double kebutuhan) {
-        BahanBaku bahan = bahanBakuRepository.findById(bahanId).orElseThrow();
-        detailRepository.save(DetailPemakaianBahan.builder().id(id).pemakaianBahan(pemakaian)
-                .bahanBaku(bahan).satuan(bahan.getSatuan()).jumlahKebutuhan(kebutuhan).build());
-    }
-
-    private BatchPersediaan saveBatch(String id, LocalDate expiry, LocalDate tanggalMasuk, double stok) {
-        DetailPenerimaanBarang asal = penerimaanDetailRepository.findById("DTR0001").orElseThrow();
-        DetailPenerimaanBarang penerimaan = penerimaanDetailRepository.save(DetailPenerimaanBarang.builder()
-                .id("DTR-" + id).penerimaan(asal.getPenerimaan()).detailPesanan(asal.getDetailPesanan())
-                .jumlahDiterima(Math.max(stok, 1)).kodeBatch(id).tanggalKadaluarsa(expiry).build());
-        return batchRepository.save(BatchPersediaan.builder()
-                .id(id).dapur(dapurRepository.findById(DAPUR).orElseThrow())
-                .bahanBaku(asal.getDetailPesanan().getBahanBaku()).detailPenerimaanBarang(penerimaan)
-                .kodeBatch(id).tanggalMasuk(tanggalMasuk.atTime(12, 0)).tanggalKadaluarsa(expiry)
-                .stokAwal(Math.max(stok, 1)).stokTersedia(stok)
-                .statusMasaSimpan(MasaSimpanUtil.determineStatus(stok, expiry, LocalDate.now())).build());
-    }
-
-    private MockHttpServletRequestBuilder detailRequest(String id, String role, String dapur) {
-        return get(PEMAKAIAN + "/{id}", id).contextPath("/api")
-                .header(HttpHeaders.AUTHORIZATION, authorization(role, dapur));
-    }
-
-    private MockHttpServletRequestBuilder konfirmasi(String id, String role, String dapur) {
-        return put(PEMAKAIAN + "/{id}/konfirmasi", id).contextPath("/api")
-                .header(HttpHeaders.AUTHORIZATION, authorization(role, dapur));
-    }
-
-    private MockHttpServletRequestBuilder batalkan(String id, String alasan, String role, String dapur) {
-        return put(PEMAKAIAN + "/batalkan").contextPath("/api").contentType(MediaType.APPLICATION_JSON)
-                .header(HttpHeaders.AUTHORIZATION, authorization(role, dapur))
-                .content("{\"id\":\"%s\",\"alasan\":\"%s\"}".formatted(id, alasan));
-    }
-
-    private String authorization(String role, String dapur) {
-        Instant now = Instant.now();
-        JwtClaimsSet.Builder claims = JwtClaimsSet.builder().issuer(jwtIssuer).subject("akun-uji").issuedAt(now)
-                .expiresAt(now.plusSeconds(300)).claim("role", role).claim("nama", "Pengguna Uji");
-        if (dapur != null) {
-            claims.claim("dapurId", dapur);
-        }
-        SecretKeySpec key = new SecretKeySpec(jwtSecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
-        return "Bearer " + new NimbusJwtEncoder(new ImmutableSecret<>(key)).encode(
-                JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims.build())).getTokenValue();
     }
 }
