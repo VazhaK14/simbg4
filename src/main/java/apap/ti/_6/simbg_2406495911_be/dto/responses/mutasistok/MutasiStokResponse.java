@@ -32,6 +32,10 @@ public class MutasiStokResponse {
     private double stokSebelum;
     private double stokSesudah;
     private String referensiId;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String pemakaianId;
+
     private String keterangan;
     private String dilakukanOleh;
     private String namaPelaku;

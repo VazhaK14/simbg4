@@ -6,6 +6,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.mutasistok.MutasiStokRespons
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.InvalidMutasiStokRequestException;
+import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokResponseMapper;
 import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 
 import org.springframework.http.HttpStatus;
@@ -29,8 +30,11 @@ public class MutasiStokController {
 
     private final MutasiStokService mutasiStokService;
 
-    public MutasiStokController(MutasiStokService mutasiStokService) {
+    private final MutasiStokResponseMapper responseMapper;
+
+    public MutasiStokController(MutasiStokService mutasiStokService, MutasiStokResponseMapper responseMapper) {
         this.mutasiStokService = mutasiStokService;
+        this.responseMapper = responseMapper;
     }
 
     @GetMapping
@@ -51,9 +55,8 @@ public class MutasiStokController {
                         .status(HttpStatus.OK.value())
                         .message("Success")
                         .data(
-                                mutasiStokService.findAll(dapurId, bahanBakuId, jenis, alasanFilter).stream()
-                                        .map(mutasi -> mutasi.toResponse())
-                                        .toList())
+                                responseMapper.toResponses(
+                                        mutasiStokService.findAll(dapurId, bahanBakuId, jenis, alasanFilter)))
                         .build());
     }
 

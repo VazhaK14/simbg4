@@ -13,6 +13,7 @@ import apap.ti._6.simbg_2406495911_be.models.BatchPersediaan;
 import apap.ti._6.simbg_2406495911_be.models.Dapur;
 import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
+import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokResponseMapper;
 import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,8 @@ class BatchPersediaanServiceImplUnitTests {
     void aggregatesOnlyUsableBatchesWithDecimalPrecision() {
         BatchPersediaanRepository repository = mock(BatchPersediaanRepository.class);
         BatchPersediaanServiceImpl service = new BatchPersediaanServiceImpl(repository,
-                mock(MutasiStokRepository.class), mock(MutasiStokService.class));
+                mock(MutasiStokRepository.class), mock(MutasiStokService.class),
+                mock(MutasiStokResponseMapper.class));
         Dapur dapur = Dapur.builder().id("DPR0001").nama("Dapur").build();
         BahanBaku bahan = BahanBaku.builder().id("BHN0001").nama("Beras")
                 .satuan(Satuan.GRAM).stokMinimum(0.3).build();

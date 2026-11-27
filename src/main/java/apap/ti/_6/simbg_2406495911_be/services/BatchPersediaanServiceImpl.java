@@ -18,6 +18,7 @@ import apap.ti._6.simbg_2406495911_be.models.MutasiStok;
 import apap.ti._6.simbg_2406495911_be.repositories.BatchPersediaanRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.MutasiStokRepository;
 import apap.ti._6.simbg_2406495911_be.security.DapurScope;
+import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokResponseMapper;
 import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 import apap.ti._6.simbg_2406495911_be.utils.MasaSimpanUtil;
 
@@ -41,14 +42,17 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
     private final BatchPersediaanRepository batchPersediaanRepository;
     private final MutasiStokRepository mutasiStokRepository;
     private final MutasiStokService mutasiStokService;
+    private final MutasiStokResponseMapper mutasiResponseMapper;
 
     public BatchPersediaanServiceImpl(
             BatchPersediaanRepository batchPersediaanRepository,
             MutasiStokRepository mutasiStokRepository,
-            MutasiStokService mutasiStokService) {
+            MutasiStokService mutasiStokService,
+            MutasiStokResponseMapper mutasiResponseMapper) {
         this.batchPersediaanRepository = batchPersediaanRepository;
         this.mutasiStokRepository = mutasiStokRepository;
         this.mutasiStokService = mutasiStokService;
+        this.mutasiResponseMapper = mutasiResponseMapper;
     }
 
     @Override
@@ -108,16 +112,13 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
         }
         LocalDate today = LocalDate.now();
         List<String> batchIds = batches.stream().map(BatchPersediaan::getId).toList();
+        List<MutasiStok> histori = mutasiStokRepository.findAllByBatchPersediaanIdIn(batchIds).stream()
+                .sorted(Comparator.comparing(MutasiStok::getTanggalMutasi).reversed())
+                .toList();
         return PersediaanDetailResponse.builder()
                 .persediaan(toSummary(batches, today))
                 .batch(batches.stream().map(batch -> toBatchResponse(batch, today)).toList())
-                .historiMutasi(
-                        mutasiStokRepository.findAllByBatchPersediaanIdIn(batchIds).stream()
-                                .sorted(
-                                        Comparator.comparing(MutasiStok::getTanggalMutasi)
-                                                .reversed())
-                                .map(MutasiStok::toResponse)
-                                .toList())
+                .historiMutasi(mutasiResponseMapper.toResponses(histori))
                 .build();
     }
 

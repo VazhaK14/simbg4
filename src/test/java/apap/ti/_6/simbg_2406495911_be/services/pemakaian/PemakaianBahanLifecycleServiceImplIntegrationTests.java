@@ -1,6 +1,8 @@
 package apap.ti._6.simbg_2406495911_be.services.pemakaian;
 
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -112,6 +114,26 @@ class PemakaianBahanLifecycleServiceImplIntegrationTests extends PemakaianBahanI
                         .value(today.plusDays(1).toString()));
         mockMvc.perform(konfirmasi(draft.getId(), "ADMIN", null)).andExpect(status().isConflict());
         mockMvc.perform(batalkan(draft.getId(), "Koreksi", "ADMIN", null)).andExpect(status().isConflict());
+        mockMvc.perform(get("/api/mutasi").contextPath("/api")
+                        .param("alasan", "PEMAKAIAN").header(HttpHeaders.AUTHORIZATION, authorization("PETUGAS_SPPG", DAPUR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(4))
+                .andExpect(jsonPath("$.data[0].pemakaianId").value(draft.getId()));
+        mockMvc.perform(get("/api/mutasi").contextPath("/api")
+                        .param("alasan", "PENYESUAIAN").header(HttpHeaders.AUTHORIZATION, authorization("PETUGAS_SPPG", DAPUR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].pemakaianId").doesNotExist());
+        mockMvc.perform(get("/api/mutasi").contextPath("/api")
+                        .param("alasan", "PEMAKAIAN").header(HttpHeaders.AUTHORIZATION, authorization("PETUGAS_SPPG", DAPUR_LAIN)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").isEmpty());
+        mockMvc.perform(get("/api/persediaan/{dapur}/{bahan}", DAPUR, "BAH0001").contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, authorization("AHLI_GIZI", DAPUR)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].historiMutasi[?(@.alasan == 'PEMAKAIAN')]").isNotEmpty())
+                .andExpect(jsonPath("$.data[0].historiMutasi[?(@.alasan == 'PEMAKAIAN')].pemakaianId",
+                        everyItem(is(draft.getId()))));
+
         assertEquals(originalMutasi + 5, mutasiRepository.count());
     }
 
