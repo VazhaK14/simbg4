@@ -29,7 +29,7 @@ COPY --from=build --chown=10001:10001 /app/app.jar ./app.jar
 USER 10001:10001
 
 # Porta yang digunakan aplikasi
-EXPOSE 8080
+EXPOSE 80
 
 # Perintah yang dijalankan begitu image dijalankan sebagai kontainer
 ENTRYPOINT ["java", "-jar", "app.jar"]
