@@ -8,11 +8,11 @@ workflow:
     - if: >-
         $CI_PIPELINE_SOURCE == "merge_request_event" &&
         $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_MERGE_REQUEST_PROJECT_ID &&
-        $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "develop" &&
-        $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+        (($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "develop" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "staging") ||
+         ($CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "staging" && $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH))
       when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH == "develop" || ($CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
+    - if: '$CI_COMMIT_BRANCH == "develop" || $CI_COMMIT_BRANCH == "staging" || ($CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"'
       when: never
     - if: "$CI_COMMIT_BRANCH"
@@ -81,6 +81,15 @@ gitleaks:
   script:
     - gitleaks detect --source . --verbose --redact --gitleaks-ignore-path=.gitleaksignore
 
+release-route:
+  stage: test
+  image: alpine:3.23.4
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" && ($CI_MERGE_REQUEST_TARGET_BRANCH_NAME == "staging" || $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH)'
+  script:
+    - echo 'Use an internal merge request from develop to staging, then staging to main.'
+    - exit 1
+
 build:
   stage: build
   image: quay.io/buildah/stable
@@ -96,9 +105,9 @@ build:
   script:
     - |
       TREE=$(git rev-parse 'HEAD^{tree}')
-      git fetch --no-tags origin "$CI_DEFAULT_BRANCH"
+      git fetch --no-tags origin staging
       if ! MERGED_TREE=$(git merge-tree --write-tree FETCH_HEAD HEAD) || [ "$MERGED_TREE" != "$TREE" ]; then
-        echo "Sync develop with $CI_DEFAULT_BRANCH before building the release image." >&2
+        echo 'Sync develop with staging before building the release image.' >&2
         exit 1
       fi
       : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
@@ -111,38 +120,56 @@ promote:
   stage: build
   image: alpine:3.23.4
   rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+      variables:
+        GIT_DEPTH: "0"
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
   dependencies: []
   before_script:
     - apk add --no-cache git skopeo
   script:
     - |
+      TREE=$(git rev-parse 'HEAD^{tree}')
+      if [ "$CI_COMMIT_BRANCH" = staging ]; then
+        git fetch --no-tags origin "$CI_DEFAULT_BRANCH"
+        if ! MERGED_TREE=$(git merge-tree --write-tree FETCH_HEAD HEAD) || [ "$MERGED_TREE" != "$TREE" ]; then
+          echo "Sync staging with $CI_DEFAULT_BRANCH before deploying the candidate." >&2
+          exit 1
+        fi
+        SOURCE="$SIMBG4_IMAGE:candidate-$TREE"
+      else
+        SOURCE="$SIMBG4_IMAGE:staged-$TREE"
+      fi
       : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
       printf '%s' "$DOCKERHUB_PASSWORD" | skopeo login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
-      CANDIDATE="$SIMBG4_IMAGE:candidate-$(git rev-parse 'HEAD^{tree}')"
-      PRODUCTION="$SIMBG4_IMAGE:prod-$CI_COMMIT_SHA"
-      DIGEST=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$CANDIDATE") || {
-        echo "Could not resolve $CANDIDATE. Verify the matching develop build was published."
+      DIGEST=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$SOURCE") || {
+        echo "Could not resolve $SOURCE. Verify the preceding release stage succeeded." >&2
         exit 1
       }
-      skopeo copy --preserve-digests "docker://$SIMBG4_IMAGE@$DIGEST" "docker://$PRODUCTION"
-      test "$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$PRODUCTION")" = "$DIGEST"
-      printf 'SIMBG4_RELEASE_IMAGE=%s@%s\n' "$SIMBG4_IMAGE" "$DIGEST" > release.env
+      if [ "$CI_COMMIT_BRANCH" = "$CI_DEFAULT_BRANCH" ]; then
+        PRODUCTION="$SIMBG4_IMAGE:prod-$CI_COMMIT_SHA"
+        skopeo copy --preserve-digests "docker://$SIMBG4_IMAGE@$DIGEST" "docker://$PRODUCTION"
+        test "$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$PRODUCTION")" = "$DIGEST"
+      fi
+      printf 'SIMBG4_RELEASE_IMAGE=%s@%s\nSIMBG4_RELEASE_TREE=%s\n' "$SIMBG4_IMAGE" "$DIGEST" "$TREE" > release.env
   artifacts:
     reports:
       dotenv: release.env
 
-deploy:
+.deploy:
   stage: deploy
   needs:
     - promote
-  rules:
-    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
   image: alpine:3.23.4
-  resource_group: production
   before_script:
+    - |
+      case "$CI_ENVIRONMENT_NAME:$SSH_HOST" in
+        staging:32.196.217.131|production:44.210.155.137) ;;
+        *) echo "SSH_HOST does not match environment $CI_ENVIRONMENT_NAME." >&2; exit 1 ;;
+      esac
     - chmod 400 "$SSH_PRIVATE_KEY"
     - apk add --no-cache openssh-client
+    - if [ "$CI_ENVIRONMENT_NAME" = staging ]; then apk add --no-cache skopeo; fi
   script:
     - |
       escape() { printf '%s' "$1" | sed "s/'/'\\\\''/g"; }
@@ -186,7 +213,15 @@ deploy:
           docker exec simbg4-nginx nginx -s reload
       }
 
-      verify_proxy "\$ACTIVE_CONTAINER" before
+      HAS_ACTIVE=1
+      if [ '$CI_ENVIRONMENT_NAME' = staging ] &&
+        ! docker container inspect "\$ACTIVE_CONTAINER" >/dev/null 2>&1 &&
+        ! docker container inspect "\$TARGET_CONTAINER" >/dev/null 2>&1; then
+        HAS_ACTIVE=0
+        TARGET_CONTAINER="\$ACTIVE_CONTAINER"
+      else
+        verify_proxy "\$ACTIVE_CONTAINER" before
+      fi
 
       echo "Active: \$ACTIVE_CONTAINER -> Deploying to: \$TARGET_CONTAINER"
 
@@ -222,13 +257,42 @@ deploy:
 
       echo "Switching Nginx traffic to \$TARGET_CONTAINER..."
       if ! switch_backend "\$TARGET_CONTAINER" || ! verify_proxy "\$TARGET_CONTAINER" after; then
-        echo "Switch failed. Restoring \$ACTIVE_CONTAINER..."
-        switch_backend "\$ACTIVE_CONTAINER"
-        verify_proxy "\$ACTIVE_CONTAINER" rollback
+        if [ "\$HAS_ACTIVE" -eq 1 ]; then
+          echo "Switch failed. Restoring \$ACTIVE_CONTAINER..."
+          switch_backend "\$ACTIVE_CONTAINER"
+          verify_proxy "\$ACTIVE_CONTAINER" rollback
+        fi
         docker container rm -f "\$TARGET_CONTAINER"
         exit 1
       fi
 
-      echo "Stopping old container \$ACTIVE_CONTAINER..."
-      docker container rm -f "\$ACTIVE_CONTAINER" || true
+      if [ "\$HAS_ACTIVE" -eq 1 ]; then
+        echo "Stopping old container \$ACTIVE_CONTAINER..."
+        docker container rm -f "\$ACTIVE_CONTAINER" || true
+      fi
       EOF
+    - |
+      if [ "$CI_ENVIRONMENT_NAME" = staging ]; then
+        STAGED="$SIMBG4_IMAGE:staged-${SIMBG4_RELEASE_TREE:?Missing staged tree}"
+        printf '%s' "$DOCKERHUB_PASSWORD" | skopeo login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
+        skopeo copy --preserve-digests "docker://$SIMBG4_RELEASE_IMAGE" "docker://$STAGED"
+        test "$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$STAGED")" = "${SIMBG4_RELEASE_IMAGE##*@}"
+      fi
+
+deploy-staging:
+  extends: .deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "staging"'
+  environment:
+    name: staging
+    url: http://32.196.217.131
+  resource_group: staging
+
+deploy:
+  extends: .deploy
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  environment:
+    name: production
+    url: http://44.210.155.137
+  resource_group: production
