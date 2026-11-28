@@ -223,16 +223,16 @@ public class SecurityConfig {
                                         .hasAnyRole(STOCK_READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, STOCK_READ_PATHS)
                                         .hasAnyRole(STOCK_READ_ROLES)
-                                        // .requestMatchers(
-                                        // HttpMethod.GET,
-                                        // "/actuator/health",
-                                        // "/actuator/health/**")
-                                        // .permitAll()
-                                        // .requestMatchers(
-                                        // HttpMethod.HEAD,
-                                        // "/actuator/health",
-                                        // "/actuator/health/**")
-                                        // .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.GET,
+                                                "/actuator/health",
+                                                "/actuator/health/**")
+                                        .permitAll()
+                                        .requestMatchers(
+                                                HttpMethod.HEAD,
+                                                "/actuator/health",
+                                                "/actuator/health/**")
+                                        .permitAll()
                                         .requestMatchers(HttpMethod.GET, "/**")
                                         .hasAnyRole(READ_ROLES)
                                         .requestMatchers(HttpMethod.HEAD, "/**")
