@@ -5,8 +5,15 @@ stages:
 
 workflow:
   rules:
+    # The release MR uses the develop branch pipeline.
+    - if: >-
+        $CI_PIPELINE_SOURCE == "merge_request_event" &&
+        $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_MERGE_REQUEST_TARGET_PROJECT_ID &&
+        $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "develop" &&
+        $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+      when: never
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
-    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: '$CI_COMMIT_BRANCH == "develop" || ($CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"'
       when: never
     - if: "$CI_COMMIT_BRANCH"
@@ -87,12 +94,7 @@ build:
   stage: build
   image: quay.io/buildah/stable
   rules:
-    - if: >-
-        $CI_PIPELINE_SOURCE == "merge_request_event" &&
-        $CI_MERGE_REQUEST_SOURCE_PROJECT_ID == $CI_PROJECT_ID &&
-        $CI_MERGE_REQUEST_TARGET_PROJECT_ID == $CI_PROJECT_ID &&
-        $CI_MERGE_REQUEST_SOURCE_BRANCH_NAME == "develop" &&
-        $CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH
+    - if: '$CI_COMMIT_BRANCH == "develop"'
   allow_failure: false
   dependencies: []
   variables:
@@ -103,16 +105,14 @@ build:
   script:
     - |
       TREE=$(git rev-parse 'HEAD^{tree}')
-      if [ "${CI_MERGE_REQUEST_EVENT_TYPE:-detached}" = detached ]; then
-        git fetch --no-tags origin "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
-        if ! MERGED_TREE=$(git merge-tree --write-tree FETCH_HEAD HEAD) || [ "$MERGED_TREE" != "$TREE" ]; then
-          echo "Sync develop with $CI_MERGE_REQUEST_TARGET_BRANCH_NAME before building the release image." >&2
-          exit 1
-        fi
+      git fetch --no-tags origin "$CI_DEFAULT_BRANCH"
+      if ! MERGED_TREE=$(git merge-tree --write-tree FETCH_HEAD HEAD) || [ "$MERGED_TREE" != "$TREE" ]; then
+        echo "Sync develop with $CI_DEFAULT_BRANCH before building the release image." >&2
+        exit 1
       fi
       : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
       printf '%s' "$DOCKERHUB_PASSWORD" | buildah login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
-      CANDIDATE="$SIMBG4_IMAGE:mr-candidate-$TREE"
+      CANDIDATE="$SIMBG4_IMAGE:candidate-$TREE"
       buildah build --platform=linux/amd64 -t "$CANDIDATE" .
       buildah push "$CANDIDATE"
 
@@ -128,10 +128,10 @@ promote:
     - |
       : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
       printf '%s' "$DOCKERHUB_PASSWORD" | skopeo login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
-      CANDIDATE="$SIMBG4_IMAGE:mr-candidate-$(git rev-parse 'HEAD^{tree}')"
+      CANDIDATE="$SIMBG4_IMAGE:candidate-$(git rev-parse 'HEAD^{tree}')"
       PRODUCTION="$SIMBG4_IMAGE:prod-$CI_COMMIT_SHA"
       DIGEST=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$CANDIDATE") || {
-        echo "Could not resolve $CANDIDATE. Verify the matching merge request build was published."
+        echo "Could not resolve $CANDIDATE. Verify the matching develop build was published."
         exit 1
       }
       skopeo copy --preserve-digests "docker://$SIMBG4_IMAGE@$DIGEST" "docker://$PRODUCTION"
