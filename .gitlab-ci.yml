@@ -285,7 +285,7 @@ deploy-staging:
     - if: '$CI_COMMIT_BRANCH == "staging"'
   environment:
     name: staging
-    url: http://32.196.217.131
+    url: http://32.196.217.131/api/actuator/health
   resource_group: staging
 
 deploy:
@@ -294,5 +294,5 @@ deploy:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
   environment:
     name: production
-    url: http://44.210.155.137
+    url: http://44.210.155.137/api/actuator/health
   resource_group: production
