@@ -1,0 +1,1236 @@
+{
+  "info": {
+    "_postman_id": "c7697b3d-be47-4c13-9400-a89b7f115682",
+    "name": "SIMBG 4 API Documentation",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "46424180",
+    "_collection_link": "https://go.postman.co/collection/46424180-c7697b3d-be47-4c13-9400-a89b7f115682?source=collection_link"
+  },
+  "item": [
+    {
+      "name": "Dapur",
+      "item": [
+        {
+          "name": "Daftar Dapur",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/dapur",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "dapur"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sinkronisasi Replika Dapur",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/dapur/sinkron",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "dapur",
+                "sinkron"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Bahan Baku",
+      "item": [
+        {
+          "name": "Daftar Bahan Baku",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/bahan",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "bahan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Sinkronisasi Replika Bahan Baku",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/bahan/sinkron",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "bahan",
+                "sinkron"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ubah Stok Minimum Bahan Baku",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"stokMinimum\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/bahan/{{bahanId}}/stok-minimum",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "bahan",
+                "{{bahanId}}",
+                "stok-minimum"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Pemasok",
+      "item": [
+        {
+          "name": "Daftar Pemasok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pemasok",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemasok"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Detail Pemasok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pemasok/{{pemasok_id}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemasok",
+                "{{pemasok_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tambah Pemasok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"nama\": \"Koperasi Test\",\n    \"telepon\": 123456,\n    \"alamat\": \"Jl. Merdeka No. 67, Bandung\",\n    \"email\": \"test@gmail.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pemasok/create",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemasok",
+                "create"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Nonaktifkan Pemasok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pemasok/{{pemasok_id}}/deactivate",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemasok",
+                "{{pemasok_id}}",
+                "deactivate"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ubah Pemasok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"nama\": \"Waluyo-Zulfikara-Anjalika\",\n    \"alamat\": \"Jl. Kartini No. 85, Gunung Mas, NM 72972\",\n    \"telepon\": \"(024) 7679503\",\n    \"email\": \"imam.djunaedi@hotmail.com\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pemasok/{{pemasok_id}}/update",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemasok",
+                "{{pemasok_id}}",
+                "update"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Pesanan Pembelian",
+      "item": [
+        {
+          "name": "Daftar Pesanan Pembelian",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tutup Pesanan Pembelian",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan/{{pesananId}}/close",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan",
+                "{{pesananId}}",
+                "close"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Detail Pesanan Pembelian",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan/{{pesananId}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan",
+                "{{pesananId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All By Pemasok Id",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan/pemasok/{{pemasok_id}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan",
+                "pemasok",
+                "{{pemasok_id}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Tambah Pesanan Pembelian",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dapurId\": \"DPR0001\",\n  \"pemasokId\": \"SUP0001\",\n  \"tanggalPesanan\": \"2026-10-22\",\n  \"estimasiTiba\": \"2026-10-25\",\n  \"catatan\": \"Pembelian bahan baku untuk kebutuhan dapur\",\n  \"createDetailPesananRequest\": [\n    {\n      \"bahanBakuId\": \"BAH0005\",\n      \"jumlahDipesan\": 0,\n      \"hargaSatuan\": 0\n    },\n    {\n      \"bahanBakuId\": \"BAH0004\",\n      \"jumlahDipesan\": 0,\n      \"hargaSatuan\": 0\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan/create",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan",
+                "create"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Ubah Pesanan Pembelian",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pemasokId\": \"SUP0001\",\n  \"dapurId\": \"DPR0001\",\n  \"tanggalPesanan\": \"2026-10-22\",\n  \"estimasiTiba\": \"2026-10-28\",\n  \"catatan\": \"Perubahan pesanan bahan baku untuk kebutuhan dapur\",\n  \"createDetailPesananRequest\": [\n    {\n      \"bahanBakuId\": \"BB0001\",\n      \"jumlahDipesan\": 60,\n      \"hargaSatuan\": 15000\n    },\n    {\n      \"bahanBakuId\": \"BB0002\",\n      \"jumlahDipesan\": 40,\n      \"hargaSatuan\": 25000\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan/{{pesananId}}/update",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan",
+                "{{pesananId}}",
+                "update"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Batalkan Pesanan Pembelian",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pesanan/{{pesananId}}/cancel",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pesanan",
+                "{{pesananId}}",
+                "cancel"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Penerimaan Barang",
+      "item": [
+        {
+          "name": "Daftar Penerimaan Barang",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/penerimaan",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "penerimaan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Detail Penerimaan Barang",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/penerimaan/{{penerimaanId}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "penerimaan",
+                "{{penerimaanId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get All Penerimaan By Pesanan Id",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/penerimaan/pesanan/{{pesananId}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "penerimaan",
+                "pesanan",
+                "{{pesananId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Catat Penerimaan Barang",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"pesananId\": \"PO0001\",\n  \"tanggalPenerimaan\": \"2026-10-21T14:30:00\",\n  \"nomorDokumen\": \"SJ-2026-100\",\n  \"catatan\": \"Barang diterima dalam kondisi baik\",\n  \"jumlahDiterima\": 50,\n  \"jumlahDitolak\": 5,\n  \"alasanPenolakan\": \"Sebagian barang mengalami kerusakan\",\n  \"kodeBatch\": \"SJ-2026-100\",\n  \"tanggalKadaluarsa\": \"2027-10-21\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/penerimaan/create",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "penerimaan",
+                "create"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Batch Persediaan",
+      "item": [
+        {
+          "name": "Detail Persediaan dan Batch",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/persediaan/{{dapurId}}/{{bahanId}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "persediaan",
+                "{{dapurId}}",
+                "{{bahanId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Keluarkan Stok Kadaluwarsa",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"jumlahKeluar\": 1,\n    \"keterangan\": \"Seluruh Stok Dikeluarkan\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/persediaan/batch/{{persediaanId}}/expired",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "persediaan",
+                "batch",
+                "{{persediaanId}}",
+                "expired"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Daftar Persediaan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/persediaan",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "persediaan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Prioritas Masa Simpan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/persediaan/masa-simpan",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "persediaan",
+                "masa-simpan"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Get Persediaan Expired By Id",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/persediaan/batch/{{persediaanId}}/expired",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "persediaan",
+                "batch",
+                "{{persediaanId}}",
+                "expired"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Mutasi",
+      "item": [
+        {
+          "name": "Riwayat Mutasi Stok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/mutasi",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "mutasi"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Penyesuaian Stok",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"dapurId\": \"DPR0001\",\n  \"bahanId\": \"BAH0001\",\n  \"batchId\": \"BAT0001\",\n  \"jenisPenyesuaian\": \"MASUK\",\n  \"jumlah\": 10.0,\n  \"keterangan\": \"Penyesuaian stok berdasarkan hasil stock opname\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/mutasi/adjustment",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "mutasi",
+                "adjustment"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Pemakaian Bahan",
+      "item": [
+        {
+          "name": "Menu Tersedia",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "x-api-key",
+                "value": "QJCIURuGrt3o2Jt1QTMG4avdqmMLpgbdBKNsix+4gY4=",
+                "disabled": true
+              }
+            ],
+            "url": {
+              "raw": "{{BASE_URL}}/pemakaian/menu-tersedia?tanggal=2026-11-24&dapurId={{dapurId}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemakaian",
+                "menu-tersedia"
+              ],
+              "query": [
+                {
+                  "key": "tanggal",
+                  "value": "2026-11-24"
+                },
+                {
+                  "key": "dapurId",
+                  "value": "{{dapurId}}"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Buat Pemakaian Bahan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "{{bearer_token_0bn6}}",
+                "disabled": true
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"menuSiklusId\": \"MSK0001\",\n  \"jumlahPorsi\": 120\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pemakaian/create?dapur=DPR0001",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemakaian",
+                "create"
+              ],
+              "query": [
+                {
+                  "key": "dapur",
+                  "value": "DPR0001"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Daftar Pemakaian Bahan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pemakaian?status=DRAFT&tanggalMulai=2026-11-01&tanggalSelesai=2026-11-30",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemakaian"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "DRAFT"
+                },
+                {
+                  "key": "tanggalMulai",
+                  "value": "2026-11-01"
+                },
+                {
+                  "key": "tanggalSelesai",
+                  "value": "2026-11-30"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Detail Pemakaian Bahan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{BASE_URL}}/pemakaian/{{pemakaianId}}",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemakaian",
+                "{{pemakaianId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Konfirmasi Pemakaian Bahan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"detail\": [\n    {\n      \"id\": \"DPM0001\",\n      \"jumlahDipakai\": 2.5\n    }\n  ]\n}\n",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pemakaian/{{pemakaianId}}/konfirmasi",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemakaian",
+                "{{pemakaianId}}",
+                "konfirmasi"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Batalkan Pemakaian Bahan",
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{AUTH_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "PUT",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"id\": \"{{pemakaianId}}\",\n  \"alasan\": \"Produksi dijadwalkan ulang\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{BASE_URL}}/pemakaian/batalkan",
+              "host": [
+                "{{BASE_URL}}"
+              ],
+              "path": [
+                "pemakaian",
+                "batalkan"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health Check",
+      "request": {
+        "auth": {
+          "type": "bearer"
+        },
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-api-key",
+            "value": ""
+          }
+        ],
+        "url": {
+          "raw": "{{BASE_URL}}/actuator/health",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "actuator",
+            "health"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Home",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{AUTH_TOKEN}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{BASE_URL}}/",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            ""
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Beranda",
+      "request": {
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "{{AUTH_TOKEN}}",
+              "type": "string"
+            }
+          ]
+        },
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{BASE_URL}}/beranda",
+          "host": [
+            "{{BASE_URL}}"
+          ],
+          "path": [
+            "beranda"
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "bearer_token_0bn6",
+      "secret": true
+    }
+  ]
+}
