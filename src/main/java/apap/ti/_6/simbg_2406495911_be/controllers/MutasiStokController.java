@@ -6,7 +6,7 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.mutasistok.MutasiStokRespons
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Alasan;
 import apap.ti._6.simbg_2406495911_be.enums.mutasistok.Jenis;
 import apap.ti._6.simbg_2406495911_be.exceptions.mutasistok.InvalidMutasiStokRequestException;
-import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokResponseMapper;
+import apap.ti._6.simbg_2406495911_be.mapper.mutasistok.MutasiStokResponseMapper;
 import apap.ti._6.simbg_2406495911_be.services.mutasistok.MutasiStokService;
 
 import org.springframework.http.HttpStatus;
