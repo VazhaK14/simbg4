@@ -6,6 +6,7 @@ stages:
 workflow:
   rules:
     - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == "develop" || ($CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH)'
     - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS && $CI_PIPELINE_SOURCE == "push"'
       when: never
     - if: "$CI_COMMIT_BRANCH"
@@ -15,7 +16,7 @@ variables:
   GRADLE_USER_HOME: "$CI_PROJECT_DIR/.gradle"
   SIMBG4_CONTAINER_NAME: "simbg4"
   DOCKERHUB_USERNAME: "vazha14"
-  SIMBG4_IMAGE: "docker.io/$DOCKERHUB_USERNAME/$SIMBG4_CONTAINER_NAME:$CI_COMMIT_SHORT_SHA"
+  SIMBG4_IMAGE: "docker.io/$DOCKERHUB_USERNAME/$SIMBG4_CONTAINER_NAME"
   STORAGE_DRIVER: vfs
   BUILDAH_FORMAT: docker
   BUILDAH_ISOLATION: chroot
@@ -37,6 +38,9 @@ variables:
 test:
   extends: .gradle-job
   stage: test
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH'
   services:
     - name: docker.io/library/postgres:18.6-alpine3.24
       alias: postgres
@@ -58,6 +62,14 @@ test:
     paths:
       - build/reports/jacoco/test/html/
 
+sanity:
+  extends: .gradle-job
+  stage: test
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - ./gradlew --no-daemon test --tests '*UnitTests'
+
 gitleaks:
   stage: test
   image:
@@ -68,28 +80,52 @@ gitleaks:
   script:
     - gitleaks detect --source . --verbose --redact --gitleaks-ignore-path=.gitleaksignore
 
-.buildah-login:
-  image: quay.io/buildah/stable
-  before_script:
-    - printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "disabled"\n' > /etc/containers/registries.conf
-    - |
-      if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then
-        : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
-        printf '%s' "$DOCKERHUB_PASSWORD" | buildah login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
-      fi
-
 build:
   stage: build
-  extends: .buildah-login
+  image: quay.io/buildah/stable
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "develop"'
   dependencies: []
+  before_script:
+    - printf 'unqualified-search-registries = ["docker.io"]\nshort-name-mode = "disabled"\n' > /etc/containers/registries.conf
+    - command -v git >/dev/null || dnf -y install git-core
   script:
-    - buildah build --platform=linux/amd64 -t "$SIMBG4_IMAGE" .
-    - if [ "${CI_COMMIT_BRANCH:-}" = "$CI_DEFAULT_BRANCH" ]; then buildah push "$SIMBG4_IMAGE"; fi
+    - |
+      : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
+      printf '%s' "$DOCKERHUB_PASSWORD" | buildah login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
+      CANDIDATE="$SIMBG4_IMAGE:candidate-$(git rev-parse 'HEAD^{tree}')"
+      buildah build --platform=linux/amd64 -t "$CANDIDATE" .
+      buildah push "$CANDIDATE"
+
+promote:
+  stage: build
+  image: alpine:3.23.4
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  dependencies: []
+  before_script:
+    - apk add --no-cache git skopeo
+  script:
+    - |
+      : "${DOCKERHUB_PASSWORD:?Set DOCKERHUB_PASSWORD in GitLab CI/CD variables}"
+      printf '%s' "$DOCKERHUB_PASSWORD" | skopeo login -u "$DOCKERHUB_USERNAME" --password-stdin docker.io
+      CANDIDATE="$SIMBG4_IMAGE:candidate-$(git rev-parse 'HEAD^{tree}')"
+      PRODUCTION="$SIMBG4_IMAGE:prod-$CI_COMMIT_SHA"
+      DIGEST=$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$CANDIDATE") || {
+        echo "Could not resolve $CANDIDATE. Verify the matching develop build was published."
+        exit 1
+      }
+      skopeo copy --preserve-digests "docker://$SIMBG4_IMAGE@$DIGEST" "docker://$PRODUCTION"
+      test "$(skopeo inspect --no-tags --format '{{.Digest}}' "docker://$PRODUCTION")" = "$DIGEST"
+      printf 'SIMBG4_RELEASE_IMAGE=%s@%s\n' "$SIMBG4_IMAGE" "$DIGEST" > release.env
+  artifacts:
+    reports:
+      dotenv: release.env
 
 deploy:
   stage: deploy
   needs:
-    - build
+    - promote
   rules:
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
   image: alpine:3.23.4
@@ -103,19 +139,44 @@ deploy:
       ssh -T -o StrictHostKeyChecking=no -p "$SSH_PORT" -i "$SSH_PRIVATE_KEY" "$SSH_USER@$SSH_HOST" << EOF
       set -e
 
-      DEPLOY_DIR="$DEPLOY_DIR"
-      cd "\$DEPLOY_DIR"
-
+      UPSTREAM=/home/ubuntu/nginx-conf/upstream.inc
+      HEALTH_PATH=/api/actuator/health
       docker network inspect '$DOCKER_NETWORK' > /dev/null
       printf '%s' '$(escape "$DOCKERHUB_PASSWORD")' | docker login docker.io -u '$DOCKERHUB_USERNAME' --password-stdin
 
-      if docker ps --format '{{.Names}}' | grep -q '^${SIMBG4_CONTAINER_NAME}-blue\$'; then
-        ACTIVE_CONTAINER="${SIMBG4_CONTAINER_NAME}-blue"
-        TARGET_CONTAINER="${SIMBG4_CONTAINER_NAME}-green"
-      else
-        ACTIVE_CONTAINER="${SIMBG4_CONTAINER_NAME}-green"
-        TARGET_CONTAINER="${SIMBG4_CONTAINER_NAME}-blue"
-      fi
+      ACTIVE_CONTAINER=\$(cut -d '"' -f 2 "\$UPSTREAM")
+      case "\$ACTIVE_CONTAINER" in
+        ${SIMBG4_CONTAINER_NAME}-blue) TARGET_CONTAINER="${SIMBG4_CONTAINER_NAME}-green" ;;
+        ${SIMBG4_CONTAINER_NAME}-green) TARGET_CONTAINER="${SIMBG4_CONTAINER_NAME}-blue" ;;
+        *) echo "Invalid active backend in \$UPSTREAM"; exit 1 ;;
+      esac
+
+      healthy() {
+        RESPONSE=\$(docker exec simbg4-nginx wget -q -T 3 -S -O - "\$1" 2>&1) &&
+          printf '%s\n' "\$RESPONSE" | grep -Eq '^[[:space:]]*HTTP/[^ ]+ 200([[:space:]]|\$)' &&
+          printf '%s\n' "\$RESPONSE" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"'
+      }
+
+      verify_proxy() {
+        ADDRESS=\$(docker inspect -f '{{(index .NetworkSettings.Networks "$DOCKER_NETWORK").IPAddress}}' "\$1") || return 1
+        for attempt in \$(seq 1 10); do
+          PROBE="\$HEALTH_PATH?deploy_probe=$CI_JOB_ID-\$2-\$attempt"
+          if healthy "http://127.0.0.1\$PROBE" &&
+            docker logs --since 30s simbg4-nginx 2>/dev/null | grep -Fxq "simbg4-deploy \$PROBE 200 \$ADDRESS:8084"; then
+            return 0
+          fi
+          sleep 2
+        done
+        return 1
+      }
+
+      switch_backend() {
+        printf 'set \$active_backend "%s";\n' "\$1" > "\$UPSTREAM" &&
+          docker exec simbg4-nginx nginx -t &&
+          docker exec simbg4-nginx nginx -s reload
+      }
+
+      verify_proxy "\$ACTIVE_CONTAINER" before
 
       echo "Active: \$ACTIVE_CONTAINER -> Deploying to: \$TARGET_CONTAINER"
 
@@ -126,18 +187,16 @@ deploy:
         --restart unless-stopped \
         --network '$DOCKER_NETWORK' \
         --env-file /home/ubuntu/.env \
-        --env SIMBG4_SERVER_PORT=8084 \
+        --env PORT=8084 \
         --env SPRING_JPA_HIBERNATE_DDL_AUTO=update \
-        '$SIMBG4_IMAGE'      
-
+        '${SIMBG4_RELEASE_IMAGE:?Missing promoted image}'
 
       echo "Waiting for \$TARGET_CONTAINER to become healthy..."
 
       READY=0
-      for i in \$(seq 1 30); do
-        STATUS=\$(docker exec simbg4-nginx wget -q -S -O /dev/null "http://\$TARGET_CONTAINER:8084/api/" 2>&1 | awk '/HTTP\// {print \$2}' | tail -n1 || true)
-        if [ -n "\$STATUS" ] && [ "\$STATUS" != "502" ] && [ "\$STATUS" != "503" ]; then
-          echo "\$TARGET_CONTAINER is ready (HTTP \$STATUS)"
+      for attempt in \$(seq 1 30); do
+        if healthy "http://\$TARGET_CONTAINER:8084\$HEALTH_PATH"; then
+          echo "\$TARGET_CONTAINER is ready (200 UP)"
           READY=1
           break
         fi
@@ -152,12 +211,14 @@ deploy:
       fi
 
       echo "Switching Nginx traffic to \$TARGET_CONTAINER..."
-      printf 'set \$active_backend "%s";\n' "\$TARGET_CONTAINER" > upstream.inc
-      docker exec simbg4-nginx nginx -t
-      docker exec simbg4-nginx nginx -s reload
+      if ! switch_backend "\$TARGET_CONTAINER" || ! verify_proxy "\$TARGET_CONTAINER" after; then
+        echo "Switch failed. Restoring \$ACTIVE_CONTAINER..."
+        switch_backend "\$ACTIVE_CONTAINER"
+        verify_proxy "\$ACTIVE_CONTAINER" rollback
+        docker container rm -f "\$TARGET_CONTAINER"
+        exit 1
+      fi
 
       echo "Stopping old container \$ACTIVE_CONTAINER..."
       docker container rm -f "\$ACTIVE_CONTAINER" || true
-
-      docker image prune -af --filter "label!=keep" || true
       EOF
