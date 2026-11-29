@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.penerimaanbarang.CatatPenerimaanRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.penerimaanbarang.PenerimaanBarangResponse;
@@ -36,7 +37,7 @@ public class PenerimaanBarangController {
         this.penerimaanBarangService = penerimaanBarangService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize(READ_ACCESS)
     public ResponseEntity<BaseResponse<PenerimaanBarangResponse>> findAll(
             @RequestParam(required = false) String pemasokId,
@@ -53,6 +54,20 @@ public class PenerimaanBarangController {
                                 penerimaanBarangService.findAll(
                                         pemasokId, dapurId, tanggalMulai, tanggalSelesai))
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize(READ_ACCESS)
+    public PagedResponse<PenerimaanBarangResponse> findPage(
+            @RequestParam(required = false) String pemasokId,
+            @RequestParam(required = false) String dapurId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate tanggalMulai,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate tanggalSelesai,
+            @RequestParam String page) {
+        return PagedResponse.load(page, pageable -> penerimaanBarangService
+                .findPage(pemasokId, dapurId, tanggalMulai, tanggalSelesai, pageable));
     }
 
     @GetMapping("/{id}")

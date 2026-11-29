@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pemakaian.BatalkanPemakaianBahanRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pemakaian.CreatePemakaianBahanRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pemakaian.KonfirmasiPemakaianBahanRequest;
@@ -52,7 +53,7 @@ public class PemakaianBahanController {
         this.lifecycleService = lifecycleService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize(READ_ACCESS)
     public BaseResponse<PemakaianBahanSummaryResponse> findAll(
             @RequestParam(required = false) String status,
@@ -66,6 +67,18 @@ public class PemakaianBahanController {
                 .message("Success")
                 .data(daftar)
                 .build();
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize(READ_ACCESS)
+    public PagedResponse<PemakaianBahanSummaryResponse> findPage(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String tanggalMulai,
+            @RequestParam(required = false) String tanggalSelesai,
+            @RequestParam String page) {
+        return PagedResponse.load(page, pageable -> pemakaianBahanService.findPage(
+                parseStatus(status), parseDate(tanggalMulai, "tanggalMulai"),
+                parseDate(tanggalSelesai, "tanggalSelesai"), pageable));
     }
 
     @GetMapping("/menu-tersedia")

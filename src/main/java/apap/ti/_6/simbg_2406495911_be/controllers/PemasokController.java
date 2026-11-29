@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.CreatePemasokRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pemasok.UpdatePemasokRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
@@ -37,7 +38,7 @@ public class PemasokController {
         this.pemasokService = pemasokService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
     public ResponseEntity<BaseResponse<PemasokResponse>> findAll(
             @RequestParam(required = false) String search,
@@ -51,6 +52,16 @@ public class PemasokController {
                         .message(pemasok.isEmpty() ? "Success" : "Semua Pemasok Ditampilkan")
                         .data(pemasok)
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
+    public PagedResponse<PemasokResponse> findPage(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) Status status,
+            @RequestParam String page) {
+        return PagedResponse.load(page, pageable -> pemasokService.findPage(search, status, pageable)
+                .map(pemasok -> pemasok.toResponse()));
     }
 
     @GetMapping("/{id}")

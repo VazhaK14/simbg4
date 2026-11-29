@@ -6,6 +6,8 @@ import apap.ti._6.simbg_2406495911_be.models.PemakaianBahan;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -32,8 +34,7 @@ public interface PemakaianBahanRepository
     @Query("SELECT pemakaian FROM PemakaianBahan pemakaian WHERE pemakaian.id = :id")
     Optional<PemakaianBahan> findByIdForUpdate(@Param("id") String id);
 
-    @Query(
-            """
+    String SUMMARIES = """
             SELECT new apap.ti._6.simbg_2406495911_be.dto.responses.pemakaian.PemakaianBahanSummaryResponse(
                 pemakaian.id, dapur.nama, pemakaian.namaMenu, pemakaian.tanggalProduksi,
                 pemakaian.jumlahPorsi, pemakaian.status, pemakaian.namaPembuat)
@@ -43,12 +44,22 @@ public interface PemakaianBahanRepository
                 AND (CAST(:tanggalMulai AS LocalDate) IS NULL OR pemakaian.tanggalProduksi >= :tanggalMulai)
                 AND (CAST(:tanggalSelesai AS LocalDate) IS NULL OR pemakaian.tanggalProduksi <= :tanggalSelesai)
             ORDER BY pemakaian.tanggalProduksi DESC NULLS LAST, pemakaian.createdAt DESC, pemakaian.id DESC
-            """)
+            """;
+
+    @Query(SUMMARIES)
     List<PemakaianBahanSummaryResponse> findSummaries(
             @Param("dapurId") String dapurId,
             @Param("status") StatusPemakaian status,
             @Param("tanggalMulai") LocalDate tanggalMulai,
             @Param("tanggalSelesai") LocalDate tanggalSelesai);
+
+    @Query(SUMMARIES)
+    Page<PemakaianBahanSummaryResponse> findSummaries(
+            @Param("dapurId") String dapurId,
+            @Param("status") StatusPemakaian status,
+            @Param("tanggalMulai") LocalDate tanggalMulai,
+            @Param("tanggalSelesai") LocalDate tanggalSelesai,
+            Pageable pageable);
 
     @Query(
             """

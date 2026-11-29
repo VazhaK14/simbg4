@@ -8,6 +8,9 @@ import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.repositories.BahanBakuRepository;
 import apap.ti._6.simbg_2406495911_be.services.clients.Simbg1ApiService;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,10 @@ public class BahanBakuServiceImpl implements BahanBakuService {
 
     @Override
     public List<BahanBaku> findAll(String kategori, Status status) {
+        return bahanBakuRepository.findAll(listFilter(kategori, status), Sort.by("id"));
+    }
+
+    private Specification<BahanBaku> listFilter(String kategori, Status status) {
         Specification<BahanBaku> filter = (root, query, cb) -> cb.isNotNull(root.get("updatedAtMbg1"));
         if (StringUtils.hasText(kategori)) {
             String kategoriFilter = kategori.trim().toLowerCase(Locale.ROOT);
@@ -48,7 +55,7 @@ public class BahanBakuServiceImpl implements BahanBakuService {
         if (status != null) {
             filter = filter.and((root, query, cb) -> cb.equal(root.get("status"), status));
         }
-        return bahanBakuRepository.findAll(filter, Sort.by("id"));
+        return filter;
     }
 
     @Override
@@ -113,5 +120,17 @@ public class BahanBakuServiceImpl implements BahanBakuService {
                 || !lokal.getNama().equals(item.getNama())
                 || !lokal.getKategori().equals(item.getKategori()) || lokal.getSatuan() != item.getSatuan()
                 || lokal.getStatus() != status;
+    }
+
+    @Override
+    public Page<BahanBaku> findPage(
+            String kategori, Status status, Pageable pageable) {
+        return bahanBakuRepository.findAll(listFilter(kategori, status),
+                PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id")));
+    }
+
+    @Override
+    public List<String> findCategories() {
+        return bahanBakuRepository.findCategories();
     }
 }

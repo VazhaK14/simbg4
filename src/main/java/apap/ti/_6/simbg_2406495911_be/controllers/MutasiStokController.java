@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.mutasistok.CreatePenyesuaianStokRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.mutasistok.MutasiStokResponse;
@@ -19,6 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import org.springframework.data.domain.PageImpl;
+
 import java.util.List;
 
 import jakarta.validation.Valid;
@@ -37,19 +40,14 @@ public class MutasiStokController {
         this.responseMapper = responseMapper;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
     public ResponseEntity<BaseResponse<MutasiStokResponse>> findAll(
             @RequestParam(required = false) String dapurId,
             @RequestParam(required = false) String bahanBakuId,
             @RequestParam(required = false) Jenis jenis,
             @RequestParam(required = false) String alasan) {
-        Alasan alasanFilter;
-        try {
-            alasanFilter = alasan == null ? null : Alasan.fromApiValue(alasan);
-        } catch (IllegalArgumentException exception) {
-            throw new InvalidMutasiStokRequestException("Filter alasan mutasi tidak valid");
-        }
+        Alasan alasanFilter = parseAlasan(alasan);
         return ResponseEntity.ok(
                 BaseResponse.<MutasiStokResponse>builder()
                         .status(HttpStatus.OK.value())
@@ -58,6 +56,21 @@ public class MutasiStokController {
                                 responseMapper.toResponses(
                                         mutasiStokService.findAll(dapurId, bahanBakuId, jenis, alasanFilter)))
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
+    public PagedResponse<MutasiStokResponse> findPage(
+            @RequestParam(required = false) String dapurId,
+            @RequestParam(required = false) String bahanBakuId,
+            @RequestParam(required = false) Jenis jenis,
+            @RequestParam(required = false) String alasan,
+            @RequestParam String page) {
+        Alasan alasanFilter = parseAlasan(alasan);
+        return PagedResponse.load(page, pageable -> {
+            var result = mutasiStokService.findPage(dapurId, bahanBakuId, jenis, alasanFilter, pageable);
+            return new PageImpl<>(responseMapper.toResponses(result.getContent()), pageable, result.getTotalElements());
+        });
     }
 
     @PostMapping("/adjustment")
@@ -75,5 +88,13 @@ public class MutasiStokController {
                                                         .createPenyesuaianStok(request)
                                                         .toResponse()))
                                 .build());
+    }
+
+    private Alasan parseAlasan(String alasan) {
+        try {
+            return alasan == null ? null : Alasan.fromApiValue(alasan);
+        } catch (IllegalArgumentException exception) {
+            throw new InvalidMutasiStokRequestException("Filter alasan mutasi tidak valid");
+        }
     }
 }

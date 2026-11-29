@@ -32,4 +32,11 @@ public interface BahanBakuRepository extends JpaRepository<BahanBaku, String>, J
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE BahanBaku bahan SET bahan.stokMinimum = :stokMinimum WHERE bahan.id = :id")
     int updateStokMinimum(@Param("id") String id, @Param("stokMinimum") double stokMinimum);
+
+    @Query("""
+            SELECT DISTINCT b.kategori FROM BahanBaku b
+            WHERE b.updatedAtMbg1 IS NOT NULL
+            ORDER BY b.kategori
+            """)
+    List<String> findCategories();
 }

@@ -5,6 +5,9 @@ import apap.ti._6.simbg_2406495911_be.dto.responses.penerimaanbarang.PenerimaanB
 import apap.ti._6.simbg_2406495911_be.dto.responses.penerimaanbarang.PenerimaanDetailResponse;
 import apap.ti._6.simbg_2406495911_be.models.PenerimaanBarang;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.time.LocalDate;
 import java.util.List;
 
@@ -19,4 +22,6 @@ public interface PenerimaanBarangService {
     public PenerimaanDetailResponse getDetail(String id);
 
     public PenerimaanBarangResponse catatPenerimaan(CatatPenerimaanRequest request);
+
+    Page<PenerimaanBarangResponse> findPage(String pemasokId, String dapurId, LocalDate tanggalMulai, LocalDate tanggalSelesai, Pageable pageable);
 }

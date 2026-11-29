@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.bahanbaku.UpdateStokMinimumRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.bahanbaku.BahanBakuResponse;
@@ -35,7 +36,7 @@ public class BahanBakuController {
         this.bahanBakuService = bahanBakuService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
     public ResponseEntity<BaseResponse<BahanBakuResponse>> findAll(
             @RequestParam(required = false) String kategori, @RequestParam(required = false) String status) {
@@ -48,6 +49,23 @@ public class BahanBakuController {
                                         .map(bahan -> bahan.toResponse())
                                         .toList())
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
+    public PagedResponse<BahanBakuResponse> findPage(
+            @RequestParam(required = false) String kategori, @RequestParam(required = false) String status,
+            @RequestParam String page) {
+        return PagedResponse.load(page, pageable -> bahanBakuService.findPage(kategori, parseStatus(status), pageable)
+                .map(bahan -> bahan.toResponse()));
+    }
+
+    @GetMapping("/kategori")
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
+    public BaseResponse<String> findCategories() {
+        return BaseResponse.<String>builder()
+                .status(HttpStatus.OK.value()).message("Success")
+                .data(bahanBakuService.findCategories()).build();
     }
 
     @PostMapping("/sinkron")

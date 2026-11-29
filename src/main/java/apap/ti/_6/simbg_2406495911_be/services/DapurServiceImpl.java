@@ -11,6 +11,9 @@ import apap.ti._6.simbg_2406495911_be.services.clients.Simbg3ApiService;
 
 import org.springframework.stereotype.Service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.List;
@@ -74,5 +77,11 @@ public class DapurServiceImpl implements DapurService {
             }
         }
         return new SinkronisasiResponse(baru, diperbarui, OffsetDateTime.now(ZoneId.of("Asia/Jakarta")));
+    }
+
+    @Override
+    public Page<Dapur> findPage(
+            Status status, Pageable pageable) {
+        return dapurRepository.findPage(DapurScope.current().dapurId(), status, pageable);
     }
 }

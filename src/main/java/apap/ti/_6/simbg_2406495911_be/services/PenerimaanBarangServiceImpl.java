@@ -31,6 +31,9 @@ import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -67,9 +70,7 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
     @Override
     public List<PenerimaanBarangResponse> findAll(
             String pemasokId, String dapurId, LocalDate tanggalMulai, LocalDate tanggalSelesai) {
-        if (tanggalMulai != null && tanggalSelesai != null && tanggalMulai.isAfter(tanggalSelesai)) {
-            throw new InvalidPenerimaanRequestException("Tanggal mulai tidak boleh melebihi tanggal selesai");
-        }
+        validateDateRange(tanggalMulai, tanggalSelesai);
         DapurScope scope = DapurScope.current();
         if (dapurId != null && !scope.allows(dapurId)) {
             return List.of();
@@ -349,5 +350,26 @@ public class PenerimaanBarangServiceImpl implements PenerimaanBarangService {
 
     private String normalizeNullable(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    @Override
+    public Page<PenerimaanBarangResponse> findPage(
+            String pemasokId, String dapurId, LocalDate tanggalMulai, LocalDate tanggalSelesai, Pageable pageable) {
+        validateDateRange(tanggalMulai, tanggalSelesai);
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return Page.empty(pageable);
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        return penerimaanBarangRepository.findPage(effectiveDapurId, pemasokId,
+                tanggalMulai == null ? null : tanggalMulai.atStartOfDay(),
+                tanggalSelesai == null || tanggalSelesai.equals(LocalDate.MAX)
+                        ? null : tanggalSelesai.plusDays(1).atStartOfDay(), pageable).map(this::toResponse);
+    }
+
+    private void validateDateRange(LocalDate tanggalMulai, LocalDate tanggalSelesai) {
+        if (tanggalMulai != null && tanggalSelesai != null && tanggalMulai.isAfter(tanggalSelesai)) {
+            throw new InvalidPenerimaanRequestException("Tanggal mulai tidak boleh melebihi tanggal selesai");
+        }
     }
 }

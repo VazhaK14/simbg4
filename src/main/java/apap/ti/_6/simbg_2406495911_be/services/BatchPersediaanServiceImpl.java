@@ -1,5 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.services;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanFilterOptionsResponse;
+import apap.ti._6.simbg_2406495911_be.enums.bahanbaku.Satuan;
 import apap.ti._6.simbg_2406495911_be.dto.requests.batchpersediaan.KeluarkanPersediaanRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.BatchPersediaanResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.MasaSimpanResponse;
@@ -27,6 +29,10 @@ import jakarta.transaction.Transactional;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
+import java.util.Locale;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -136,21 +142,7 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
         LocalDate today = LocalDate.now();
         List<BatchPersediaan> batches = findBatches(DapurScope.current().dapurId());
         return batches.stream()
-                .map(
-                        batch ->
-                                MasaSimpanResponse.builder()
-                                        .batchId(batch.getId())
-                                        .namaDapur(batch.getDapur().getNama())
-                                        .namaBahan(batch.getBahanBaku().getNama())
-                                        .kodeBatch(batch.getKodeBatch())
-                                        .tanggalMasuk(batch.getTanggalMasuk())
-                                        .tanggalKadaluarsa(batch.getTanggalKadaluarsa())
-                                        .sisaHari(
-                                                ChronoUnit.DAYS.between(
-                                                        today, batch.getTanggalKadaluarsa()))
-                                        .stokTersedia(batch.getStokTersedia())
-                                        .statusMasaSimpan(statusAt(batch, today))
-                                        .build())
+                .map(batch -> toMasaSimpanResponse(batch, today))
                 .filter(batch -> batch.getStatusMasaSimpan() != StatusMasaSimpan.HABIS)
                 .sorted(Comparator.comparingInt(
                                 (MasaSimpanResponse batch) -> statusPriority(batch.getStatusMasaSimpan()))
@@ -254,5 +246,60 @@ public class BatchPersediaanServiceImpl implements BatchPersediaanService {
             case AMAN -> 2;
             case HABIS -> 3;
         };
+    }
+
+    @Override
+    public Page<PersediaanSummaryResponse> findPage(
+            String dapurId, String kategori, String kondisi, Pageable pageable) {
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return Page.empty(pageable);
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        return batchPersediaanRepository.findSummaryPage(effectiveDapurId,
+                kategori == null ? null : kategori.toLowerCase(Locale.ROOT),
+                kondisi == null ? null : kondisi.toUpperCase(Locale.ROOT),
+                LocalDate.now(), pageable).map(row -> PersediaanSummaryResponse.builder()
+                        .id(row.getId())
+                        .dapurId(row.getDapurId())
+                        .namaDapur(row.getNamaDapur())
+                        .bahanBakuId(row.getBahanBakuId())
+                        .namaBahan(row.getNamaBahan())
+                        .kategori(row.getKategori())
+                        .satuan(Satuan.valueOf(row.getSatuan()))
+                        .totalStokTersedia(row.getTotalStokTersedia().doubleValue())
+                        .stokMinimum(row.getStokMinimum())
+                        .kondisiStok(row.getKondisiStok())
+                        .build());
+    }
+
+    @Override
+    public Page<MasaSimpanResponse> findMasaSimpanPage(Pageable pageable) {
+        LocalDate today = LocalDate.now();
+        return batchPersediaanRepository.findMasaSimpanPage(DapurScope.current().dapurId(), pageable)
+                .map(batch -> toMasaSimpanResponse(batch, today));
+    }
+
+    private MasaSimpanResponse toMasaSimpanResponse(BatchPersediaan batch, LocalDate today) {
+        return MasaSimpanResponse.builder()
+                .batchId(batch.getId())
+                .namaDapur(batch.getDapur().getNama())
+                .namaBahan(batch.getBahanBaku().getNama())
+                .kodeBatch(batch.getKodeBatch())
+                .tanggalMasuk(batch.getTanggalMasuk())
+                .tanggalKadaluarsa(batch.getTanggalKadaluarsa())
+                .sisaHari(ChronoUnit.DAYS.between(today, batch.getTanggalKadaluarsa()))
+                .stokTersedia(batch.getStokTersedia())
+                .statusMasaSimpan(statusAt(batch, today))
+                .build();
+    }
+
+    @Override
+    public PersediaanFilterOptionsResponse findFilterOptions() {
+        String dapurId = DapurScope.current().dapurId();
+        var dapur = batchPersediaanRepository.findDapurOptions(dapurId).stream()
+                .map(option -> new PersediaanFilterOptionsResponse.DapurOption(option.getId(), option.getNama()))
+                .toList();
+        return new PersediaanFilterOptionsResponse(dapur, batchPersediaanRepository.findCategoryOptions(dapurId));
     }
 }

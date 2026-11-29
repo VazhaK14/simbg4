@@ -37,6 +37,9 @@ import apap.ti._6.simbg_2406495911_be.utils.IdFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Comparator;
@@ -443,5 +446,19 @@ public class PesananPembelianServiceImpl implements PesananPembelianService {
         PenerimaanBarangResponse response = penerimaan.toResponse();
         response.setJumlahJenisDiterima(jumlahJenisDiterima);
         return response;
+    }
+
+    @Override
+    public Page<PesananPembelian> findPage(
+            String search, StatusPesanan status, String dapurId, String pemasokId, LocalDate tanggalMulai, LocalDate tanggalSelesai, Pageable pageable) {
+        validateFilter(dapurId, pemasokId, tanggalMulai, tanggalSelesai);
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return Page.empty(pageable);
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        String normalizedSearch = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        return pesananPembelianRepository.findPage(normalizedSearch, status, effectiveDapurId,
+                pemasokId, tanggalMulai, tanggalSelesai, pageable);
     }
 }

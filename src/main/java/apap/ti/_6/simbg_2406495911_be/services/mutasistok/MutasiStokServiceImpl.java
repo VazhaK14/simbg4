@@ -21,6 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Comparator;
@@ -180,5 +183,16 @@ public class MutasiStokServiceImpl implements MutasiStokService {
                 .orElseThrow(() -> new BatchPersediaanNotFoundException(id));
         DapurScope.current().requireAccess(batch.getDapur().getId());
         return batch;
+    }
+
+    @Override
+    public Page<MutasiStok> findPage(
+            String dapurId, String bahanBakuId, Jenis jenis, Alasan alasan, Pageable pageable) {
+        DapurScope scope = DapurScope.current();
+        if (dapurId != null && !scope.allows(dapurId)) {
+            return Page.empty(pageable);
+        }
+        String effectiveDapurId = dapurId == null ? scope.dapurId() : dapurId;
+        return mutasiStokRepository.findPage(effectiveDapurId, bahanBakuId, jenis, alasan, pageable);
     }
 }

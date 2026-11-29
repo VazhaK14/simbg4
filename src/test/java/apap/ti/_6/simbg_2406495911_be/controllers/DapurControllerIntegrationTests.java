@@ -58,4 +58,49 @@ class DapurControllerIntegrationTests extends MasterDataSyncTestSupport {
                 .andExpect(jsonPath("$.data[0].jumlahDitambahkan").value(0))
                 .andExpect(jsonPath("$.data[0].jumlahDiperbarui").value(0));
     }
+
+    @Test
+    void paginatesOnlyVisibleRowsAndPreservesTheLegacyResponse() throws Exception {
+        for (int i = 1; i <= 23; i++) {
+            dapurRepository.save(Dapur.builder().id("PAGE%02d".formatted(i))
+                    .nama("Dapur " + i).lokasi("Jakarta").direplikasiSimbg3(true)
+                    .status(i <= 10 ? Status.AKTIF : Status.TIDAK_AKTIF).build());
+        }
+
+        for (int page = 1; page <= 3; page++) {
+            mockMvc.perform(auth(get(DAPUR), "ADMIN", null).param("page", String.valueOf(page))
+                            .param("size", "100"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.page").value(page))
+                    .andExpect(jsonPath("$.data.pageSize").value(10))
+                    .andExpect(jsonPath("$.data.totalItems").value(23))
+                    .andExpect(jsonPath("$.data.totalPages").value(3))
+                    .andExpect(jsonPath("$.data.items.length()").value(page == 3 ? 3 : 10))
+                    .andExpect(jsonPath("$.data.items[0].id").value("PAGE%02d".formatted((page - 1) * 10 + 1)));
+        }
+        mockMvc.perform(auth(get(DAPUR), "ADMIN", null).param("page", "1").param("status", "AKTIF"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalPages").value(1))
+                .andExpect(jsonPath("$.data.items.length()").value(10));
+        mockMvc.perform(auth(get(DAPUR), "ADMIN", null).param("page", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(23))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+        mockMvc.perform(auth(get(DAPUR), "PETUGAS_SPPG", "PAGE23").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(1))
+                .andExpect(jsonPath("$.data.items[0].id").value("PAGE23"));
+        mockMvc.perform(auth(get(DAPUR), "PETUGAS_SPPG", "PAGE23")
+                        .param("page", "1").param("status", "AKTIF"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalPages").value(0))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+        mockMvc.perform(auth(get(DAPUR), "ADMIN", null))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.length()").value(23));
+        for (String invalid : List.of("", "0", "-1", "1.5", "abc")) {
+            mockMvc.perform(auth(get(DAPUR), "ADMIN", null).param("page", invalid))
+                    .andExpect(status().isBadRequest());
+        }
+    }
 }

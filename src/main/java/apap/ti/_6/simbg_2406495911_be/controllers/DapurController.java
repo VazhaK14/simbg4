@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.dapur.DapurResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.sinkronisasi.SinkronisasiResponse;
@@ -26,7 +27,7 @@ public class DapurController {
         this.dapurService = dapurService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
     public ResponseEntity<BaseResponse<DapurResponse>> findAll(
             @RequestParam(required = false) Status status) {
@@ -39,6 +40,15 @@ public class DapurController {
                                         .map(dapur -> dapur.toResponse())
                                         .toList())
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize("hasAnyRole('ADMIN', 'KOORDINATOR_BGN', 'KEPALA_SPPG', 'PETUGAS_SPPG')")
+    public PagedResponse<DapurResponse> findPage(
+            @RequestParam(required = false) Status status,
+            @RequestParam String page) {
+        return PagedResponse.load(page, pageable -> dapurService.findPage(status, pageable)
+                .map(dapur -> dapur.toResponse()));
     }
 
     @PostMapping("/sinkron")

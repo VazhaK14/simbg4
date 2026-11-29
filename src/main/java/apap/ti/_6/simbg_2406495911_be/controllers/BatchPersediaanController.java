@@ -1,5 +1,7 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
+import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.PersediaanFilterOptionsResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.batchpersediaan.KeluarkanPersediaanRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
 import apap.ti._6.simbg_2406495911_be.dto.responses.batchpersediaan.BatchPersediaanResponse;
@@ -38,7 +40,7 @@ public class BatchPersediaanController {
         this.batchPersediaanService = batchPersediaanService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize(STOCK_READ_ACCESS)
     public ResponseEntity<BaseResponse<PersediaanSummaryResponse>> findAll(
             @RequestParam(required = false) String dapurId,
@@ -50,6 +52,24 @@ public class BatchPersediaanController {
                         .message("Success")
                         .data(batchPersediaanService.findAll(dapurId, kategori, kondisi))
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize(STOCK_READ_ACCESS)
+    public PagedResponse<PersediaanSummaryResponse> findPage(
+            @RequestParam(required = false) String dapurId,
+            @RequestParam(required = false) String kategori,
+            @RequestParam(required = false) String kondisi,
+            @RequestParam String page) {
+        return PagedResponse.load(page, pageable -> batchPersediaanService.findPage(dapurId, kategori, kondisi, pageable));
+    }
+
+    @GetMapping("/filter-options")
+    @PreAuthorize(STOCK_READ_ACCESS)
+    public BaseResponse<PersediaanFilterOptionsResponse> findFilterOptions() {
+        return BaseResponse.<PersediaanFilterOptionsResponse>builder()
+                .status(HttpStatus.OK.value()).message("Success")
+                .data(List.of(batchPersediaanService.findFilterOptions())).build();
     }
 
     @GetMapping("/{dapurId}/{bahanId}")
@@ -64,7 +84,7 @@ public class BatchPersediaanController {
                         .build());
     }
 
-    @GetMapping("/masa-simpan")
+    @GetMapping(path = "/masa-simpan", params = "!page")
     @PreAuthorize(MASA_SIMPAN_ACCESS)
     public ResponseEntity<BaseResponse<MasaSimpanResponse>> findAllPersediaanByMasaSimpan() {
         return ResponseEntity.ok(
@@ -73,6 +93,13 @@ public class BatchPersediaanController {
                         .message("Success")
                         .data(batchPersediaanService.findAllPersediaanByMasaSimpan())
                         .build());
+    }
+
+    @GetMapping(path = "/masa-simpan", params = "page")
+    @PreAuthorize(MASA_SIMPAN_ACCESS)
+    public PagedResponse<MasaSimpanResponse> findMasaSimpanPage(
+            @RequestParam String page) {
+        return PagedResponse.load(page, batchPersediaanService::findMasaSimpanPage);
     }
 
     @PutMapping("/batch/{id}/expired")

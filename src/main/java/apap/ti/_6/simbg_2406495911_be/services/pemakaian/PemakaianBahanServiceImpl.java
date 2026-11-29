@@ -27,6 +27,9 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -57,12 +60,7 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
     @Override
     public List<PemakaianBahanSummaryResponse> findAll(
             StatusPemakaian status, LocalDate tanggalMulai, LocalDate tanggalSelesai) {
-        if (tanggalMulai != null
-                && tanggalSelesai != null
-                && tanggalMulai.isAfter(tanggalSelesai)) {
-            throw new InvalidPemakaianRequestException(
-                    "tanggalMulai tidak boleh setelah tanggalSelesai");
-        }
+        validateDateRange(tanggalMulai, tanggalSelesai);
         return pemakaianBahanRepository.findSummaries(
                 DapurScope.current().dapurId(), status, tanggalMulai, tanggalSelesai);
     }
@@ -203,5 +201,22 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
     private boolean melayaniSekolah(String dapurId, String sekolahId) {
         return simbg3ApiService.findSekolahByDapur(dapurId).stream()
                 .anyMatch(sekolah -> sekolahId.equals(sekolah.getSekolahId()));
+    }
+
+    @Override
+    public Page<PemakaianBahanSummaryResponse> findPage(
+            StatusPemakaian status, LocalDate tanggalMulai, LocalDate tanggalSelesai, Pageable pageable) {
+        validateDateRange(tanggalMulai, tanggalSelesai);
+        return pemakaianBahanRepository.findSummaries(
+                DapurScope.current().dapurId(), status, tanggalMulai, tanggalSelesai, pageable);
+    }
+
+    private void validateDateRange(LocalDate tanggalMulai, LocalDate tanggalSelesai) {
+        if (tanggalMulai != null
+                && tanggalSelesai != null
+                && tanggalMulai.isAfter(tanggalSelesai)) {
+            throw new InvalidPemakaianRequestException(
+                    "tanggalMulai tidak boleh setelah tanggalSelesai");
+        }
     }
 }

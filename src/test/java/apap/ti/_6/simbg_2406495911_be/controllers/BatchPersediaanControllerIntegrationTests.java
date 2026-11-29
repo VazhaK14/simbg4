@@ -110,6 +110,41 @@ class BatchPersediaanControllerIntegrationTests extends SimbgIntegrationTestSupp
                         .contextPath("/api").header(HttpHeaders.AUTHORIZATION, adminAuthorization))
                 .andExpect(status().isNotFound());
 
+        entityManager.flush();
+        mockMvc.perform(get(path).contextPath("/api").header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                        .param("page", "1").param("kondisi", "STOK_RENDAH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(1))
+                .andExpect(jsonPath("$.data.items[0].totalStokTersedia").value(0.3))
+                .andExpect(jsonPath("$.data.items[0].kondisiStok").value("STOK_RENDAH"));
+        mockMvc.perform(get(path).contextPath("/api").header(HttpHeaders.AUTHORIZATION, adminAuthorization)
+                        .param("page", "2").param("kondisi", "STOK_RENDAH"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(1))
+                .andExpect(jsonPath("$.data.items").isEmpty());
+        mockMvc.perform(get(path + "/filter-options").contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].dapur[0].id").value(dapur.getId()))
+                .andExpect(jsonPath("$.data[0].kategori[0]").value(beras.getKategori()));
+        mockMvc.perform(get(path + "/filter-options").contextPath("/api").header(HttpHeaders.AUTHORIZATION, outside))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].dapur").isEmpty())
+                .andExpect(jsonPath("$.data[0].kategori").isEmpty());
+        mockMvc.perform(get(path + "/masa-simpan").contextPath("/api")
+                        .header(HttpHeaders.AUTHORIZATION, adminAuthorization).param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.totalItems").value(4))
+                .andExpect(jsonPath("$.data.items[0].batchId").value(earlierExpired.getId()));
+
+        for (String resource : List.of("bahan", "pemasok", "pesanan", "penerimaan", "mutasi", "pemakaian")) {
+            mockMvc.perform(get("/api/" + resource).contextPath("/api")
+                            .header(HttpHeaders.AUTHORIZATION, adminAuthorization).param("page", "1"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.data.pageSize").value(10))
+                    .andExpect(jsonPath("$.data.items").isArray());
+        }
+
         expired.setStatusMasaSimpan(StatusMasaSimpan.AMAN);
         entityManager.flush();
         String expiredId = expired.getId();

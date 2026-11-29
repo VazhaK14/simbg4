@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.controllers;
 
+import apap.ti._6.simbg_2406495911_be.dto.responses.PagedResponse;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pesananpembelian.CreatePesananRequest;
 import apap.ti._6.simbg_2406495911_be.dto.requests.pesananpembelian.UpdatePesananRequest;
 import apap.ti._6.simbg_2406495911_be.dto.responses.BaseResponse;
@@ -43,7 +44,7 @@ public class PesananPembelianController {
         this.pesananPembelianService = pesananPembelianService;
     }
 
-    @GetMapping
+    @GetMapping(params = "!page")
     @PreAuthorize(READ_ACCESS)
     public ResponseEntity<BaseResponse<PesananPembelianResponse>> findAll(
             @RequestParam(required = false) String search,
@@ -55,12 +56,7 @@ public class PesananPembelianController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
                     LocalDate tanggalSelesai,
             @RequestParam Map<String, String> query) {
-        for (String filter : List.of("status", "tanggalMulai", "tanggalSelesai")) {
-            String value = query.get(filter);
-            if (value != null && value.isBlank()) {
-                throw new InvalidPesananFilterException("Filter " + filter + " tidak boleh kosong");
-            }
-        }
+        validateQuery(query);
         return ResponseEntity.ok(
                 BaseResponse.<PesananPembelianResponse>builder()
                         .status(HttpStatus.OK.value())
@@ -78,6 +74,25 @@ public class PesananPembelianController {
                                         .map(pesanan -> pesanan.toResponse())
                                         .toList())
                         .build());
+    }
+
+    @GetMapping(params = "page")
+    @PreAuthorize(READ_ACCESS)
+    public PagedResponse<PesananPembelianResponse> findPage(
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) StatusPesanan status,
+            @RequestParam(required = false) String dapurId,
+            @RequestParam(required = false) String pemasokId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate tanggalMulai,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+                    LocalDate tanggalSelesai,
+            @RequestParam Map<String, String> query,
+            @RequestParam String page) {
+        validateQuery(query);
+        return PagedResponse.load(page, pageable -> pesananPembelianService
+                .findPage(search, status, dapurId, pemasokId, tanggalMulai, tanggalSelesai, pageable)
+                .map(pesanan -> pesanan.toResponse()));
     }
 
     @GetMapping("/{id}")
@@ -156,5 +171,14 @@ public class PesananPembelianController {
                         .status(HttpStatus.OK.value())
                         .message("Pesanan Berhasil Dibatalkan!")
                         .build());
+    }
+
+    private void validateQuery(Map<String, String> query) {
+        for (String filter : List.of("status", "tanggalMulai", "tanggalSelesai")) {
+            String value = query.get(filter);
+            if (value != null && value.isBlank()) {
+                throw new InvalidPesananFilterException("Filter " + filter + " tidak boleh kosong");
+            }
+        }
     }
 }
