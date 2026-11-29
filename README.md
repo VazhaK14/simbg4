@@ -1100,19 +1100,29 @@ Apache JMeter digunakan untuk menguji endpoint `GET /api/persediaan?page=1` pada
 | Error | 0% | 0% |
 | Throughput rata-rata | 32,24 request/detik | 64,45 request/detik |
 | Waktu respons rata-rata | 289,54 ms | 575,29 ms |
-| p95 | 323 ms | 1.013 ms |
+| p95 | 323 ms | 1.013,70 ms |
 | p99 | 553 ms | 1.782 ms |
 | Waktu respons terlama | 798 ms | 5,095 detik |
 | Request di atas 1 detik | 0 | 331 (5,14%) |
 
-Semua request mendapat HTTP 200 dan selesai dalam 10 detik. Dengan target p95 maksimal 1 detik, load test memenuhi target dan stress test terbaru melewatinya sebesar 13 ms. Stress test menargetkan 100 VU dengan ramp-up 100 detik dan durasi thread group 85 detik. Puncak yang tercatat adalah 86 VU aktif secara bersamaan, sehingga kestabilan di 100 VU masih perlu diuji.
+Semua request mendapat HTTP 200 dan selesai dalam 10 detik. Dengan target p95 maksimal 1 detik, load test memenuhi target dan stress test terbaru melewatinya sekitar 14 ms. Stress test menargetkan 100 VU dengan ramp-up 100 detik dan durasi thread group 85 detik. Puncak yang tercatat adalah 86 VU aktif secara bersamaan, sehingga kestabilan di 100 VU masih perlu diuji.
 
 ### 5.1 Dashboard Load Test
 
 ![Dashboard Apache JMeter untuk load test endpoint persediaan](./images/load-test-report.png)
 
-### 5.2 Dashboard Stress Test
+### 5.2 Dashboard Stress Test Terbaru
 
-Dashboard ini menampilkan gabungan tiga sesi stress test, dengan total 21.827 request dan p95 744 ms. Tabel di atas menggunakan data dari sesi terbaru saja.
+Dashboard ini menampilkan sesi terbaru pada 29 November 2026 pukul 19.06–19.08 WIB. Unduh atau klon repositori untuk membuka [dashboard HTML](./docs/stress-test-result/index.html) secara lokal.
 
-![Dashboard Apache JMeter untuk tiga sesi stress test endpoint persediaan](./images/stress-test-result.png)
+![Dashboard Apache JMeter untuk sesi stress test terbaru endpoint persediaan](./images/stress-test-result.png)
+
+Untuk membuat ulang laporan dari file `.jtl` gabungan, filter waktu sesi dengan format `yyyyMMddHHmmss` dan gunakan folder output baru atau kosong.
+
+```bash
+TZ=Asia/Jakarta jmeter -g docs/stress-test-result.jtl \
+  -Jjmeter.reportgenerator.start_date=20261129190652 \
+  -Jjmeter.reportgenerator.end_date=20261129190833 \
+  -Jjmeter.reportgenerator.overall_granularity=10000 \
+  -o docs/stress-test-latest-report
+```
