@@ -1,0 +1,34 @@
+{
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 21827,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 392.51679113025017,
+    "medianResTime" : 308.0,
+    "minResTime" : 251.0,
+    "maxResTime" : 5191.0,
+    "pct1ResTime" : 609.0,
+    "pct2ResTime" : 744.0,
+    "pct3ResTime" : 1206.0,
+    "throughput" : 33.24646127085044,
+    "receivedKBytesPerSec" : 40.840274792238176,
+    "sentKBytesPerSec" : 13.960916353970399
+  },
+  "Stress Test API Persediaan Request" : {
+    "transaction" : "Stress Test API Persediaan Request",
+    "sampleCount" : 21827,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 392.51679113025017,
+    "medianResTime" : 308.0,
+    "minResTime" : 251.0,
+    "maxResTime" : 5191.0,
+    "pct1ResTime" : 609.0,
+    "pct2ResTime" : 744.0,
+    "pct3ResTime" : 1206.0,
+    "throughput" : 33.24646127085044,
+    "receivedKBytesPerSec" : 40.840274792238176,
+    "sentKBytesPerSec" : 13.960916353970399
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "Load Test API Persediaan Request" : {
+    "transaction" : "Load Test API Persediaan Request",
+    "sampleCount" : 2265,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 289.5373068432672,
+    "medianResTime" : 282.0,
+    "minResTime" : 251.0,
+    "maxResTime" : 798.0,
+    "pct1ResTime" : 308.0,
+    "pct2ResTime" : 323.0,
+    "pct3ResTime" : 553.0,
+    "throughput" : 32.2424518498484,
+    "receivedKBytesPerSec" : 39.60700563798061,
+    "sentKBytesPerSec" : 13.539310835385558
+  },
+  "Total" : {
+    "transaction" : "Total",
+    "sampleCount" : 2265,
+    "errorCount" : 0,
+    "errorPct" : 0.0,
+    "meanResTime" : 289.5373068432672,
+    "medianResTime" : 282.0,
+    "minResTime" : 251.0,
+    "maxResTime" : 798.0,
+    "pct1ResTime" : 308.0,
+    "pct2ResTime" : 323.0,
+    "pct3ResTime" : 553.0,
+    "throughput" : 32.2424518498484,
+    "receivedKBytesPerSec" : 39.60700563798061,
+    "sentKBytesPerSec" : 13.539310835385558
+  }
+}

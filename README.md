@@ -281,13 +281,17 @@ docker build -t simbg4-be .
 docker run --env-file .env -e PORT=8084 -p 8084:8084 simbg4-be
 ```
 
-Pipeline GitLab CI memiliki tiga stage:
+Pipeline GitLab CI memiliki empat stage.
 
 | Stage    | Job                                 | Keterangan |
 | -------- | ----------------------------------- | ---------- |
-| `test`   | `test`, `gitleaks`, `release-route` | Menjalankan test Gradle dan JaCoCo, memindai secret, serta memeriksa arah merge request ke `staging` atau branch utama. |
-| `build`  | `build`, `promote`                  | `build` membuat image dari branch `develop`. `promote` menaikkan image yang sama untuk `staging` dan branch utama. |
-| `deploy` | `deploy-staging`, `deploy`          | Deploy blue-green ke server staging atau production. |
+| `test`   | `test`, `gitleaks`, `trivy-fs`, `release-route` | Menjalankan test Gradle dan JaCoCo, memindai checkout, serta memeriksa arah merge request ke `staging` atau branch utama. |
+| `build`  | `build`, `promote`                  | `build` membuat image dari branch `develop`. `promote` menentukan digest image untuk `staging` dan branch utama. |
+| `scan`   | `trivy-image`                       | Memindai image Docker Hub sesuai digest yang dipilih oleh `promote`. |
+| `deploy` | `deploy-staging`, `deploy`          | Deploy blue-green ke server staging atau production setelah scan lulus. |
+
+Kedua scan Trivy menggagalkan pipeline jika menemukan temuan HIGH atau CRITICAL. Laporan tersedia sebagai artifact GitLab selama 7 hari, termasuk saat scan gagal karena temuan.
+Gitleaks dan scan filesystem Trivy mengecualikan folder `docs/` di root repo.
 
 Deploy blue-green menjalankan container baru (`simbg4-blue` atau `simbg4-green`) pada port `8084`, menunggu `GET /api/actuator/health` sehat, lalu memindahkan Nginx ke container tersebut melalui `upstream.inc`.
 
