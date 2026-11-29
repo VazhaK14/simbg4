@@ -2,9 +2,9 @@ package apap.ti._6.simbg_2406495911_be.services;
 
 import apap.ti._6.simbg_2406495911_be.dto.integration.simbg1.BahanBakuMbg1;
 import apap.ti._6.simbg_2406495911_be.dto.responses.sinkronisasi.SinkronisasiResponse;
+import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.exceptions.bahanbaku.BahanBakuNotFoundException;
 import apap.ti._6.simbg_2406495911_be.models.BahanBaku;
-import apap.ti._6.simbg_2406495911_be.enums.Status;
 import apap.ti._6.simbg_2406495911_be.repositories.BahanBakuRepository;
 import apap.ti._6.simbg_2406495911_be.services.clients.Simbg1ApiService;
 
@@ -47,10 +47,14 @@ public class BahanBakuServiceImpl implements BahanBakuService {
     }
 
     private Specification<BahanBaku> listFilter(String kategori, Status status) {
-        Specification<BahanBaku> filter = (root, query, cb) -> cb.isNotNull(root.get("updatedAtMbg1"));
+        Specification<BahanBaku> filter =
+                (root, query, cb) -> cb.isNotNull(root.get("updatedAtMbg1"));
         if (StringUtils.hasText(kategori)) {
             String kategoriFilter = kategori.trim().toLowerCase(Locale.ROOT);
-            filter = filter.and((root, query, cb) -> cb.equal(cb.lower(root.get("kategori")), kategoriFilter));
+            filter =
+                    filter.and(
+                            (root, query, cb) ->
+                                    cb.equal(cb.lower(root.get("kategori")), kategoriFilter));
         }
         if (status != null) {
             filter = filter.and((root, query, cb) -> cb.equal(root.get("status"), status));
@@ -76,16 +80,24 @@ public class BahanBakuServiceImpl implements BahanBakuService {
 
     @Override
     public SinkronisasiResponse sinkronisasi(boolean penuh) {
-        return replicaSyncService.execute(ReplicaSyncService.Replica.BAHAN_BAKU, () -> perbaruiReplika(penuh));
+        return replicaSyncService.execute(
+                ReplicaSyncService.Replica.BAHAN_BAKU, () -> perbaruiReplika(penuh));
     }
 
     private SinkronisasiResponse perbaruiReplika(boolean penuh) {
-        Instant updatedSince = penuh ? null : bahanBakuRepository.findBahanTerakhirDisinkron()
-                .map(BahanBaku::batasBawahUpdatedAtMbg1).orElse(null);
+        Instant updatedSince =
+                penuh
+                        ? null
+                        : bahanBakuRepository
+                                .findBahanTerakhirDisinkron()
+                                .map(BahanBaku::batasBawahUpdatedAtMbg1)
+                                .orElse(null);
         List<BahanBakuMbg1> sumber = simbg1ApiService.findBahanBaku(updatedSince);
-        Map<String, BahanBaku> bahanLokal = bahanBakuRepository.findAllById(
-                        sumber.stream().map(BahanBakuMbg1::getId).toList()).stream()
-                .collect(Collectors.toMap(BahanBaku::getId, Function.identity()));
+        Map<String, BahanBaku> bahanLokal =
+                bahanBakuRepository
+                        .findAllById(sumber.stream().map(BahanBakuMbg1::getId).toList())
+                        .stream()
+                        .collect(Collectors.toMap(BahanBaku::getId, Function.identity()));
         int baru = 0;
         int diperbarui = 0;
         for (BahanBakuMbg1 item : sumber) {
@@ -93,9 +105,15 @@ public class BahanBakuServiceImpl implements BahanBakuService {
             Status status = item.statusLokal();
             BahanBaku lokal = bahanLokal.get(item.getId());
             if (lokal == null) {
-                BahanBaku baruDariMbg1 = BahanBaku.builder().id(item.getId()).nama(item.getNama())
-                        .kategori(item.getKategori()).satuan(item.getSatuan()).status(status)
-                        .stokMinimum(0).build();
+                BahanBaku baruDariMbg1 =
+                        BahanBaku.builder()
+                                .id(item.getId())
+                                .nama(item.getNama())
+                                .kategori(item.getKategori())
+                                .satuan(item.getSatuan())
+                                .status(status)
+                                .stokMinimum(0)
+                                .build();
                 baruDariMbg1.setUpdatedAtMbg1(waktuPerubahan);
                 bahanBakuRepository.save(baruDariMbg1);
                 baru++;
@@ -108,24 +126,28 @@ public class BahanBakuServiceImpl implements BahanBakuService {
                 diperbarui++;
             }
         }
-        return new SinkronisasiResponse(baru, diperbarui, OffsetDateTime.now(ZoneId.of("Asia/Jakarta")));
+        return new SinkronisasiResponse(
+                baru, diperbarui, OffsetDateTime.now(ZoneId.of("Asia/Jakarta")));
     }
 
-    private boolean perluDiperbarui(BahanBaku lokal, BahanBakuMbg1 item, Instant waktuPerubahan, Status status) {
+    private boolean perluDiperbarui(
+            BahanBaku lokal, BahanBakuMbg1 item, Instant waktuPerubahan, Status status) {
         Instant batasBawah = lokal.batasBawahUpdatedAtMbg1();
         if (batasBawah != null && batasBawah.isAfter(waktuPerubahan)) {
             return false;
         }
-        return lokal.getUpdatedAtMbg1NanoRemainder() == null || !waktuPerubahan.equals(lokal.getUpdatedAtMbg1())
+        return lokal.getUpdatedAtMbg1NanoRemainder() == null
+                || !waktuPerubahan.equals(lokal.getUpdatedAtMbg1())
                 || !lokal.getNama().equals(item.getNama())
-                || !lokal.getKategori().equals(item.getKategori()) || lokal.getSatuan() != item.getSatuan()
+                || !lokal.getKategori().equals(item.getKategori())
+                || lokal.getSatuan() != item.getSatuan()
                 || lokal.getStatus() != status;
     }
 
     @Override
-    public Page<BahanBaku> findPage(
-            String kategori, Status status, Pageable pageable) {
-        return bahanBakuRepository.findAll(listFilter(kategori, status),
+    public Page<BahanBaku> findPage(String kategori, Status status, Pageable pageable) {
+        return bahanBakuRepository.findAll(
+                listFilter(kategori, status),
                 PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(), Sort.by("id")));
     }
 
