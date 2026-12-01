@@ -146,7 +146,6 @@ build:
 promote:
   stage: build
   image: alpine:3.23.4
-  manual_confirmation: "Switch traffic to other SIMBG4 container"
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
       variables:
@@ -359,7 +358,9 @@ deploy:
 
 rollback:
   stage: rollback
+  interruptable: false
   image: alpine:3.23.4
+  allow_failure: true
   manual_confirmation: "Switch traffic to the other SIMBG4 container?"
   rules:
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
