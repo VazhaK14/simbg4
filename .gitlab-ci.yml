@@ -357,18 +357,17 @@ deploy:
   resource_group: production
 
 rollback:
-  stage: rollback
-  interruptable: false
-  image: alpine:3.23.4
-  allow_failure: true
-  manual_confirmation: "Switch traffic to the other SIMBG4 container?"
-  rules:
-    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
-      when: manual
-  needs:
-    - job: deploy
-      artifacts: false
-  environment:
-    name: production
-    action: access
-  resource_group: production
+stage: rollback
+image: alpine:3.23.4
+interruptible: false
+rules:
+  - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+    when: manual
+    allow_failure: true
+needs:
+  - job: deploy
+    artifacts: false
+environment:
+  name: production
+  action: access
+resource_group: production
