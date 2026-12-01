@@ -46,3 +46,12 @@ app:
     enabled: ${SEED_ENABLED:false}
   cors:
     allowed-origins: ${ALLOWED_ORIGINS:http://localhost:5173}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    health:
+      show-details: always
