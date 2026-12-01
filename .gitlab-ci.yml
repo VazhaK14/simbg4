@@ -357,17 +357,90 @@ deploy:
   resource_group: production
 
 rollback:
-stage: rollback
-image: alpine:3.23.4
-interruptible: false
-rules:
-  - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
-    when: manual
-    allow_failure: true
-needs:
-  - job: deploy
-    artifacts: false
-environment:
-  name: production
-  action: access
-resource_group: production
+  stage: rollback
+  image: alpine:3.23.4
+  interruptible: false
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+      when: manual
+      allow_failure: true
+  needs:
+    - job: deploy
+      artifacts: false
+  environment:
+    name: production
+    action: access
+  resource_group: production
+  before_script:
+    - |
+      if [ "$CI_ENVIRONMENT_NAME:$SSH_HOST" != "production:44.210.155.137" ]; then
+        echo "Unexpected production SSH host." >&2
+        exit 1
+      fi
+    - chmod 400 "$SSH_PRIVATE_KEY"
+    - apk add --no-cache openssh-client
+  script:
+    - |
+      case "${DOCKER_NETWORK:-}" in
+        ''|*[!a-zA-Z0-9_.-]*) echo 'Invalid Docker network' >&2; exit 1 ;;
+      esac
+      case "${CI_JOB_ID:-}" in
+        ''|*[!0-9]*) echo 'Invalid job ID' >&2; exit 1 ;;
+      esac
+      ssh -T -o StrictHostKeyChecking=no -p "$SSH_PORT" -i "$SSH_PRIVATE_KEY" "$SSH_USER@$SSH_HOST" "sh -s -- '$DOCKER_NETWORK' '$CI_JOB_ID'" <<'EOF_REMOTE'
+      set -eu
+      DOCKER_NETWORK=$1
+      JOB_ID=$2
+      UPSTREAM=/home/ubuntu/nginx-conf/upstream.inc
+      HEALTH_PATH=/api/actuator/health
+
+      ACTIVE_CONTAINER=$(cut -d '"' -f 2 "$UPSTREAM")
+      case "$ACTIVE_CONTAINER" in
+        simbg4-blue) TARGET_CONTAINER=simbg4-green ;;
+        simbg4-green) TARGET_CONTAINER=simbg4-blue ;;
+        *) echo "Invalid active backend" >&2; exit 1 ;;
+      esac
+
+      healthy() {
+        RESPONSE=$(docker exec simbg4-nginx wget -q -T 3 -S -O - "$1" 2>&1) &&
+          printf '%s\n' "$RESPONSE" | grep -Eq '^[[:space:]]*HTTP/[^ ]+ 200([[:space:]]|$)' &&
+          printf '%s\n' "$RESPONSE" | grep -Eq '"status"[[:space:]]*:[[:space:]]*"UP"'
+      }
+
+      verify_proxy() {
+        ADDRESS=$(docker inspect -f '{{(index .NetworkSettings.Networks "'"$DOCKER_NETWORK"'").IPAddress}}' "$1") || return 1
+        [ -n "$ADDRESS" ] || return 1
+        for attempt in $(seq 1 10); do
+          PROBE="$HEALTH_PATH?deploy_probe=$JOB_ID-$2-$attempt"
+          if healthy "http://127.0.0.1$PROBE" &&
+            docker logs --since 30s simbg4-nginx 2>/dev/null | grep -Fxq "simbg4-deploy $PROBE 200 $ADDRESS:8084"; then
+            return 0
+          fi
+          sleep 2
+        done
+        return 1
+      }
+
+      switch_backend() {
+        printf 'set $active_backend "%s";\n' "$1" > "$UPSTREAM" &&
+          docker exec simbg4-nginx nginx -t &&
+          docker exec simbg4-nginx nginx -s reload
+      }
+
+      if [ "$(docker inspect -f '{{.State.Running}}' "$TARGET_CONTAINER" 2>/dev/null || true)" != true ] ||
+        ! healthy "http://$TARGET_CONTAINER:8084$HEALTH_PATH"; then
+        echo "Standby $TARGET_CONTAINER is missing, stopped, or unhealthy; no traffic switch." >&2
+        exit 1
+      fi
+
+      echo "Switching $ACTIVE_CONTAINER -> $TARGET_CONTAINER"
+      if switch_backend "$TARGET_CONTAINER" && verify_proxy "$TARGET_CONTAINER" manual; then
+        echo "Active: $TARGET_CONTAINER; Standby: $ACTIVE_CONTAINER"
+      else
+        echo "Switch failed; restoring $ACTIVE_CONTAINER" >&2
+        if ! switch_backend "$ACTIVE_CONTAINER" || ! verify_proxy "$ACTIVE_CONTAINER" restore; then
+          echo "Could not verify restoration; inspect Nginx and backend immediately." >&2
+        fi
+        exit 1
+      fi
+      EOF_REMOTE
