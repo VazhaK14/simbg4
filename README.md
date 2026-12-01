@@ -283,7 +283,7 @@ docker build -t simbg4-be .
 docker run --env-file .env -e PORT=8084 -p 8084:8084 simbg4-be
 ```
 
-Pipeline GitLab CI memiliki empat stage.
+Pipeline GitLab CI memiliki lima stage.
 
 | Stage    | Job                                 | Keterangan |
 | -------- | ----------------------------------- | ---------- |
@@ -291,11 +291,14 @@ Pipeline GitLab CI memiliki empat stage.
 | `build`  | `build`, `promote`                  | `build` membuat image dari branch `develop`. `promote` menentukan digest image untuk `staging` dan branch utama. |
 | `scan`   | `trivy-image`                       | Memindai image Docker Hub sesuai digest yang dipilih oleh `promote`. |
 | `deploy` | `deploy-staging`, `deploy`          | Deploy blue-green ke server staging atau production setelah scan lulus. |
+| `rollback` | `rollback`                      | Job manual untuk mengalihkan traffic production ke container standby yang sehat. |
 
 Kedua scan Trivy menggagalkan pipeline jika menemukan temuan HIGH atau CRITICAL. Laporan tersedia sebagai artifact GitLab selama 7 hari, termasuk saat scan gagal karena temuan.
 Gitleaks dan scan filesystem Trivy mengecualikan folder `docs/` di root repo.
 
 Deploy blue-green menjalankan container baru (`simbg4-blue` atau `simbg4-green`) pada port `8084`, menunggu `GET /api/actuator/health` sehat, lalu memindahkan Nginx ke container tersebut melalui `upstream.inc`.
+
+Deploy production menyimpan referensi image setiap container aktif dan mempertahankan container sebelumnya sebagai standby. Job `rollback` dapat memulai standby yang berhenti atau membuatnya kembali dari image yang tersimpan. Jika standby hilang dan image sebelumnya belum tercatat atau sudah tidak tersedia, isi variabel `ROLLBACK_DIGEST` di job manual dengan digest `sha256:…` dari image production sebelumnya. Nginx hanya berpindah setelah standby mengembalikan HTTP 200 dengan status `UP`.
 
 ## 4. Dokumentasi API
 

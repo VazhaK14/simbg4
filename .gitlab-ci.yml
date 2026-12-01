@@ -271,6 +271,22 @@ trivy-image:
           docker exec simbg4-nginx nginx -s reload
       }
 
+      remember_image() {
+        [ '$CI_ENVIRONMENT_NAME' = production ] || return 0
+        IMAGE=\$(docker container inspect -f '{{.Config.Image}}' "\$1") || return 1
+        case "\$IMAGE" in
+          '$SIMBG4_IMAGE'@sha256:*) ;;
+          *) IMAGE=\$(docker container inspect -f '{{.Image}}' "\$1") || return 1 ;;
+        esac
+        RECORD="\$UPSTREAM.\$1.image"
+        TEMP_RECORD=\$(mktemp "\$RECORD.XXXXXX") || return 1
+        if ! printf '%s\n' "\$IMAGE" > "\$TEMP_RECORD" || ! mv -f "\$TEMP_RECORD" "\$RECORD"; then
+          rm -f "\$TEMP_RECORD"
+          echo "Could not record the image for \$1." >&2
+          return 1
+        fi
+      }
+
       HAS_ACTIVE=1
       if [ '$CI_ENVIRONMENT_NAME' = staging ] &&
         ! docker container inspect "\$ACTIVE_CONTAINER" >/dev/null 2>&1 &&
@@ -279,6 +295,7 @@ trivy-image:
         TARGET_CONTAINER="\$ACTIVE_CONTAINER"
       else
         verify_proxy "\$ACTIVE_CONTAINER" before
+        remember_image "\$ACTIVE_CONTAINER"
       fi
 
       echo "Active: \$ACTIVE_CONTAINER -> Deploying to: \$TARGET_CONTAINER"
@@ -314,7 +331,8 @@ trivy-image:
       fi
 
       echo "Switching Nginx traffic to \$TARGET_CONTAINER..."
-      if ! switch_backend "\$TARGET_CONTAINER" || ! verify_proxy "\$TARGET_CONTAINER" after; then
+      if ! switch_backend "\$TARGET_CONTAINER" || ! verify_proxy "\$TARGET_CONTAINER" after ||
+        ! remember_image "\$TARGET_CONTAINER"; then
         if [ "\$HAS_ACTIVE" -eq 1 ]; then
           echo "Switch failed. Restoring \$ACTIVE_CONTAINER..."
           switch_backend "\$ACTIVE_CONTAINER"
@@ -387,12 +405,25 @@ rollback:
       case "${CI_JOB_ID:-}" in
         ''|*[!0-9]*) echo 'Invalid job ID' >&2; exit 1 ;;
       esac
-      ssh -T -o StrictHostKeyChecking=no -p "$SSH_PORT" -i "$SSH_PRIVATE_KEY" "$SSH_USER@$SSH_HOST" "sh -s -- '$DOCKER_NETWORK' '$CI_JOB_ID'" <<'EOF_REMOTE'
+      case "${SIMBG4_IMAGE:-}" in
+        ''|*[!a-zA-Z0-9_./-]*) echo 'Invalid SIMBG4 image repository' >&2; exit 1 ;;
+      esac
+      if [ -n "${ROLLBACK_DIGEST:-}" ] &&
+        { [ "${#ROLLBACK_DIGEST}" -ne 71 ] ||
+          ! printf '%s\n' "$ROLLBACK_DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; }; then
+        echo 'ROLLBACK_DIGEST must be a sha256 image digest.' >&2
+        exit 1
+      fi
+      ssh -T -o StrictHostKeyChecking=no -p "$SSH_PORT" -i "$SSH_PRIVATE_KEY" "$SSH_USER@$SSH_HOST" \
+        "sh -s -- '$DOCKER_NETWORK' '$CI_JOB_ID' '$SIMBG4_IMAGE' '${ROLLBACK_DIGEST:-}'" <<'EOF_REMOTE'
       set -eu
       DOCKER_NETWORK=$1
       JOB_ID=$2
+      SIMBG4_IMAGE=$3
+      ROLLBACK_DIGEST=$4
       UPSTREAM=/home/ubuntu/nginx-conf/upstream.inc
       HEALTH_PATH=/api/actuator/health
+      docker network inspect "$DOCKER_NETWORK" >/dev/null
 
       ACTIVE_CONTAINER=$(cut -d '"' -f 2 "$UPSTREAM")
       case "$ACTIVE_CONTAINER" in
@@ -427,9 +458,69 @@ rollback:
           docker exec simbg4-nginx nginx -s reload
       }
 
-      if [ "$(docker inspect -f '{{.State.Running}}' "$TARGET_CONTAINER" 2>/dev/null || true)" != true ] ||
-        ! healthy "http://$TARGET_CONTAINER:8084$HEALTH_PATH"; then
-        echo "Standby $TARGET_CONTAINER is missing, stopped, or unhealthy; no traffic switch." >&2
+      recover_standby() {
+        RECORD="$UPSTREAM.$TARGET_CONTAINER.image"
+        if [ -n "$ROLLBACK_DIGEST" ]; then
+          IMAGE="$SIMBG4_IMAGE@$ROLLBACK_DIGEST"
+        elif [ -s "$RECORD" ]; then
+          IMAGE=$(cat "$RECORD") || return 1
+        else
+          echo "Standby $TARGET_CONTAINER is missing. Set ROLLBACK_DIGEST to the previous production image digest." >&2
+          return 1
+        fi
+
+        case "$IMAGE" in
+          "$SIMBG4_IMAGE"@sha256:*) ;;
+          sha256:*)
+            if ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+              echo "The recorded image for $TARGET_CONTAINER is unavailable locally. Set ROLLBACK_DIGEST to the previous production image digest." >&2
+              return 1
+            fi
+            ;;
+          *) echo "Invalid rollback image in $RECORD." >&2; return 1 ;;
+        esac
+
+        echo "Recreating $TARGET_CONTAINER from $IMAGE."
+        docker run --detach --pull missing \
+          --name "$TARGET_CONTAINER" \
+          --restart unless-stopped \
+          --network "$DOCKER_NETWORK" \
+          --env-file /home/ubuntu/.env \
+          --env PORT=8084 \
+          --env SPRING_JPA_HIBERNATE_DDL_AUTO=update \
+          "$IMAGE"
+      }
+
+      RECREATED=0
+      STATE=$(docker container inspect -f '{{.State.Status}}' "$TARGET_CONTAINER" 2>/dev/null || true)
+      case "$STATE" in
+        running|restarting) ;;
+        created|exited)
+          echo "Starting standby $TARGET_CONTAINER."
+          docker start "$TARGET_CONTAINER"
+          ;;
+        '')
+          recover_standby
+          RECREATED=1
+          ;;
+        *) echo "Standby $TARGET_CONTAINER is $STATE." >&2; exit 1 ;;
+      esac
+
+      echo "Waiting for standby $TARGET_CONTAINER to become healthy."
+      READY=0
+      for attempt in $(seq 1 30); do
+        if healthy "http://$TARGET_CONTAINER:8084$HEALTH_PATH"; then
+          READY=1
+          break
+        fi
+        sleep 2
+      done
+      if [ "$READY" -ne 1 ]; then
+        echo "Standby $TARGET_CONTAINER did not return HTTP 200 with status UP." >&2
+        docker logs --tail 50 "$TARGET_CONTAINER" || true
+        if [ "$RECREATED" -eq 1 ]; then
+          docker container rm -f "$TARGET_CONTAINER" || true
+        fi
         exit 1
       fi
 
@@ -438,7 +529,11 @@ rollback:
         echo "Active: $TARGET_CONTAINER; Standby: $ACTIVE_CONTAINER"
       else
         echo "Switch failed; restoring $ACTIVE_CONTAINER" >&2
-        if ! switch_backend "$ACTIVE_CONTAINER" || ! verify_proxy "$ACTIVE_CONTAINER" restore; then
+        if switch_backend "$ACTIVE_CONTAINER" && verify_proxy "$ACTIVE_CONTAINER" restore; then
+          if [ "$RECREATED" -eq 1 ]; then
+            docker container rm -f "$TARGET_CONTAINER" || true
+          fi
+        else
           echo "Could not verify restoration; inspect Nginx and backend immediately." >&2
         fi
         exit 1
