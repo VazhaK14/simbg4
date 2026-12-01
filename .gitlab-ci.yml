@@ -3,6 +3,7 @@ stages:
   - build
   - scan
   - deploy
+  - rollback
 
 workflow:
   rules:
@@ -145,6 +146,7 @@ build:
 promote:
   stage: build
   image: alpine:3.23.4
+  manual_confirmation: "Switch traffic to other SIMBG4 container"
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
       variables:
@@ -187,7 +189,7 @@ trivy-image:
   stage: scan
   rules:
     - if: '$CI_COMMIT_BRANCH == "staging"'
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
   needs:
     - job: promote
       artifacts: true
@@ -324,9 +326,10 @@ trivy-image:
       fi
 
       if [ "\$HAS_ACTIVE" -eq 1 ]; then
-        echo "Stopping old container \$ACTIVE_CONTAINER..."
-        docker container rm -f "\$ACTIVE_CONTAINER" || true
+        echo "Keeping \$ACTIVE_CONTAINER running as standby."
       fi
+
+      echo "Active: \$TARGET_CONTAINER"
       EOF
     - |
       if [ "$CI_ENVIRONMENT_NAME" = staging ]; then
@@ -348,8 +351,23 @@ deploy-staging:
 deploy:
   extends: .deploy
   rules:
-    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
   environment:
     name: production
     url: http://44.210.155.137/api/actuator/health
+  resource_group: production
+
+rollback:
+  stage: rollback
+  image: alpine:3.23.4
+  manual_confirmation: "Switch traffic to the other SIMBG4 container?"
+  rules:
+    - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
+      when: manual
+  needs:
+    - job: deploy
+      artifacts: false
+  environment:
+    name: production
+    action: access
   resource_group: production
