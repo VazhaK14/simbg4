@@ -2,6 +2,7 @@ package apap.ti._6.simbg_2406495911_be.dto.integration.simbg1;
 
 import apap.ti._6.simbg_2406495911_be.enums.clients.StatusSiklusMenu;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import lombok.AllArgsConstructor;
@@ -17,6 +18,7 @@ import java.time.LocalDate;
 @AllArgsConstructor
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class SiklusMenu {
+    @JsonAlias("id")
     String menuSiklusId;
     String namaMenu;
     LocalDate tanggal;

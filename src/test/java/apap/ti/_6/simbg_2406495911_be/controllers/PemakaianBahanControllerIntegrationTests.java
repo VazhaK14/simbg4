@@ -115,7 +115,7 @@ class PemakaianBahanControllerIntegrationTests {
                 """);
         SIMBG1.reply = request -> request.query().contains("SKL0001")
                 ? ok("[" + menu("MSK0001", "SKL0001", "DISETUJUI") + ","
-                        + menu("MSK0002", "SKL0001", "Disetujui") + "]")
+                        + upstreamWithId(menu("MSK0002", "SKL0001", "Disetujui")) + "]")
                 : ok("[" + menu("MSK0003", "SKL0002", "DISETUJUI") + ","
                         + menu("MSK0004", "SKL0002", "DISETUJUI") + "]");
         Dapur selected = createDapur("DPR0001");
@@ -131,6 +131,7 @@ class PemakaianBahanControllerIntegrationTests {
                 .andExpect(jsonPath("$.message").value("Success"))
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[0].menuSiklusId").value("MSK0002"))
+                .andExpect(jsonPath("$.data[0].id").doesNotExist())
                 .andExpect(jsonPath("$.data[0].namaMenu").value("Menu MSK0002"))
                 .andExpect(jsonPath("$.data[0].tanggal").value(TANGGAL))
                 .andExpect(jsonPath("$.data[0].sekolahId").value("SKL0001"))
@@ -220,7 +221,7 @@ class PemakaianBahanControllerIntegrationTests {
         createBahan("BAH0001", Satuan.KG);
         createBahan("BAH0002", Satuan.LITER);
         SIMBG3.reply = request -> ok(MAPPING);
-        SIMBG1.reply = request -> ok(resep(today, "Disetujui"));
+        SIMBG1.reply = request -> ok(upstreamWithId(resep(today, "Disetujui")));
 
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY).param("dapurId", "DPR0002"))
                 .andExpect(status().isCreated())
@@ -471,6 +472,10 @@ class PemakaianBahanControllerIntegrationTests {
 
     private static Reply ok(String data) {
         return new Reply(200, data, 0);
+    }
+
+    private static String upstreamWithId(String data) {
+        return data.replace("\"menuSiklusId\":", "\"id\":");
     }
 
     private static String menu(String id, String sekolahId, String status) {
