@@ -14,8 +14,6 @@ import apap.ti._6.simbg_2406495911_be.exceptions.ServiceUnavailableException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemakaian.InvalidPemakaianRequestException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemakaian.MenuSiklusNotFoundException;
 import apap.ti._6.simbg_2406495911_be.exceptions.pemakaian.PemakaianConflictException;
-import apap.ti._6.simbg_2406495911_be.models.Dapur;
-import apap.ti._6.simbg_2406495911_be.repositories.DapurRepository;
 import apap.ti._6.simbg_2406495911_be.repositories.PemakaianBahanRepository;
 import apap.ti._6.simbg_2406495911_be.security.DapurScope;
 import apap.ti._6.simbg_2406495911_be.security.UserRole;
@@ -41,19 +39,16 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
     private final Simbg1ApiService simbg1ApiService;
     private final Simbg3ApiService simbg3ApiService;
     private final PemakaianBahanRepository pemakaianBahanRepository;
-    private final DapurRepository dapurRepository;
     private final PemakaianBahanDraftService draftService;
 
     public PemakaianBahanServiceImpl(
             Simbg1ApiService simbg1ApiService,
             Simbg3ApiService simbg3ApiService,
             PemakaianBahanRepository pemakaianBahanRepository,
-            DapurRepository dapurRepository,
             PemakaianBahanDraftService draftService) {
         this.simbg1ApiService = simbg1ApiService;
         this.simbg3ApiService = simbg3ApiService;
         this.pemakaianBahanRepository = pemakaianBahanRepository;
-        this.dapurRepository = dapurRepository;
         this.draftService = draftService;
     }
 
@@ -114,7 +109,7 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
     }
 
     @Override
-    public PemakaianBahanResponse create(CreatePemakaianBahanRequest request, String dapurId) {
+    public PemakaianBahanResponse create(CreatePemakaianBahanRequest request) {
         if (!(SecurityContextHolder.getContext().getAuthentication()
                 instanceof JwtAuthenticationToken authentication)) {
             throw new ResourceAccessDeniedException();
@@ -125,12 +120,19 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
             throw new ResourceAccessDeniedException();
         }
 
+        String targetDapur = resolveDapurId(request.getDapurId());
         String menuId = request.getMenuSiklusId().trim();
+        SiklusMenu detail = findMenuDetail(menuId, authentication.getToken().getTokenValue(), scope.role());
+        validateMenu(menuId, detail);
+        if (!melayaniSekolah(targetDapur, detail.getSekolahId())) {
+            throw new PemakaianConflictException("Sekolah pada menu tidak dilayani dapur tersebut");
+        }
+
         KebutuhanBahanMenu menu =
                 simbg1ApiService
                         .findKebutuhanBahan(menuId)
                         .orElseThrow(() -> new MenuSiklusNotFoundException(menuId));
-        validateMenu(menuId, menu);
+        validateResep(menuId, menu);
         Integer porsi =
                 request.getJumlahPorsi() == null
                         ? menu.getTargetPenerima()
@@ -142,60 +144,51 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
             throw new InvalidPemakaianRequestException("Jumlah porsi harus lebih dari 0");
         }
 
-        String targetDapur = resolveDapurForCreate(scope, dapurId, menu.getSekolahId());
         return draftService.create(
                 targetDapur,
                 menu,
+                detail.getTanggal(),
                 porsi,
                 authentication.getToken().getSubject(),
                 authentication.getToken().getClaimAsString("nama"));
     }
 
-    private void validateMenu(String menuId, KebutuhanBahanMenu menu) {
+    private SiklusMenu findMenuDetail(String menuId, String token, UserRole role) {
+        try {
+            return simbg1ApiService.findMenuDetail(menuId, token)
+                    .orElseThrow(() -> new MenuSiklusNotFoundException(menuId));
+        } catch (ResourceAccessDeniedException exception) {
+            if (role == UserRole.PETUGAS_SPPG) {
+                throw new PemakaianConflictException("Menu siklus berada di luar cakupan dapur petugas");
+            }
+            throw new ServiceUnavailableException("SIMBG1", exception);
+        }
+    }
+
+    private void validateMenu(String menuId, SiklusMenu menu) {
         if (!menuId.equals(menu.getMenuSiklusId())
                 || menu.getTanggal() == null
                 || !StringUtils.hasText(menu.getSekolahId())
-                || !StringUtils.hasText(menu.getStatus())) {
+                || menu.getStatus() == null) {
             throw new ServiceUnavailableException("SIMBG1");
         }
         if (menu.getTanggal().isBefore(LocalDate.now(ZoneId.of("Asia/Jakarta")))) {
             throw new InvalidPemakaianRequestException("Tanggal menu sudah lewat");
         }
-        if (!StatusSiklusMenu.DISETUJUI.name().equalsIgnoreCase(menu.getStatus())) {
+        if (menu.getStatus() != StatusSiklusMenu.DISETUJUI) {
             throw new PemakaianConflictException("Menu siklus harus berstatus DISETUJUI");
         }
-        if (!StringUtils.hasText(menu.getNamaMenu())
+    }
+
+    private void validateResep(String menuId, KebutuhanBahanMenu menu) {
+        if (!menuId.equals(menu.getMenuSiklusId())
+                || !StringUtils.hasText(menu.getNamaMenu())
                 || menu.getTargetPorsiResep() == null
                 || menu.getTargetPorsiResep() <= 0
                 || menu.getBahan() == null
                 || menu.getBahan().isEmpty()) {
             throw new ServiceUnavailableException("SIMBG1");
         }
-    }
-
-    private String resolveDapurForCreate(DapurScope scope, String dapurId, String sekolahId) {
-        if (scope.role() == UserRole.PETUGAS_SPPG || StringUtils.hasText(dapurId)) {
-            String targetDapur =
-                    scope.role() == UserRole.PETUGAS_SPPG ? scope.dapurId() : dapurId.trim();
-            if (melayaniSekolah(targetDapur, sekolahId)) {
-                return targetDapur;
-            }
-        } else {
-            List<String> dapurCocok =
-                    dapurRepository.findAll().stream()
-                            .map(Dapur::getId)
-                            .filter(id -> melayaniSekolah(id, sekolahId))
-                            .limit(2)
-                            .toList();
-            if (dapurCocok.size() == 1) {
-                return dapurCocok.getFirst();
-            }
-            if (dapurCocok.size() > 1) {
-                throw new PemakaianConflictException(
-                        "Sekolah dilayani lebih dari satu dapur. Pilih dapurId");
-            }
-        }
-        throw new PemakaianConflictException("Sekolah pada menu tidak dilayani dapur tersebut");
     }
 
     private boolean melayaniSekolah(String dapurId, String sekolahId) {

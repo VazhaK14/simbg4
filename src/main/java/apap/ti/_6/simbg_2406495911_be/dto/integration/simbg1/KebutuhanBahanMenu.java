@@ -8,7 +8,6 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @Data
@@ -21,9 +20,6 @@ public class KebutuhanBahanMenu {
     String menuSiklusId;
     String resepId;
     String namaMenu;
-    LocalDate tanggal;
-    String sekolahId;
-    String status;
     Integer targetPenerima;
     Integer targetPorsiResep;
     List<BahanResep> bahan;

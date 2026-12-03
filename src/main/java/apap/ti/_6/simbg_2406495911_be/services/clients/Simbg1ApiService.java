@@ -13,6 +13,8 @@ public interface Simbg1ApiService {
 
     public List<SiklusMenu> findMenuDisetujui(String sekolahId, LocalDate tanggal);
 
+    Optional<SiklusMenu> findMenuDetail(String menuSiklusId, String token);
+
     Optional<KebutuhanBahanMenu> findKebutuhanBahan(String menuSiklusId);
 
     List<BahanBakuMbg1> findBahanBaku(Instant updatedSince);

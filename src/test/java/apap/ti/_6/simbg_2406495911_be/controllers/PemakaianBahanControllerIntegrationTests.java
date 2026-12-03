@@ -218,12 +218,15 @@ class PemakaianBahanControllerIntegrationTests {
     void petugasCreatesDraftWithDefaultPortionsAndPersistsActorAndDetails() throws Exception {
         LocalDate today = jakartaToday();
         createDapur("DPR0001");
-        createBahan("BAH0001", Satuan.KG);
-        createBahan("BAH0002", Satuan.LITER);
+        createBahan("BHN0001", Satuan.GRAM);
+        createBahan("BHN0002", Satuan.MILILITER);
         SIMBG3.reply = request -> ok(MAPPING);
-        SIMBG1.reply = request -> ok(upstreamWithId(resep(today, "Disetujui")));
+        SIMBG1.reply = request -> ok(request.path().equals("/api/menu/MSK0001")
+                ? detailMenu(today, "Disetujui")
+                : resep("GRAM", 15, "MILILITER", 20));
 
-        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY).param("dapurId", "DPR0002"))
+        String body = "{\"menuSiklusId\":\"MSK0001\",\"dapurId\":\"DPR0002\"}";
+        String authorization = mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value(201))
                 .andExpect(jsonPath("$.data[0].id").value(org.hamcrest.Matchers.matchesPattern("PMK[0-9]{4,}")))
@@ -242,10 +245,13 @@ class PemakaianBahanControllerIntegrationTests {
                 .andExpect(jsonPath("$.data[0].detail[0].stokLayak").value(0))
                 .andExpect(jsonPath("$.data[0].detail[0].kekurangan").value(7.5))
                 .andExpect(jsonPath("$.data[0].detail[1].jumlahKebutuhan").value(10.0))
-                .andExpect(jsonPath("$.data[0].detail[1].satuan").value("LITER"));
+                .andExpect(jsonPath("$.data[0].detail[1].satuan").value("MILILITER"))
+                .andReturn().getRequest().getHeader(HttpHeaders.AUTHORIZATION);
 
-        assertEquals(new Request("/api/internal/menu-siklus/MSK0001/kebutuhan-bahan",
-                null, "GET", SIMBG1_KEY, null), SIMBG1.requests.getFirst());
+        assertEquals(List.of(
+                new Request("/api/menu/MSK0001", null, "GET", null, authorization),
+                new Request("/api/internal/menu-siklus/MSK0001/kebutuhan-bahan",
+                        null, "GET", SIMBG1_KEY, null)), SIMBG1.requests);
         assertEquals("dapurId=DPR0001", SIMBG3.requests.getFirst().query());
         entityManager.flush();
         entityManager.clear();
@@ -257,23 +263,25 @@ class PemakaianBahanControllerIntegrationTests {
     }
 
     @Test
-    void allowsCancelledUsageAndInfersAdminKitchenBeforeRejectingDuplicates() throws Exception {
+    void usesAdminKitchenFromBodyAndRoundsDiscreteIngredientsBeforeRejectingDuplicates() throws Exception {
         Dapur dapur = createDapur("DPR0001");
         createDapur("DPR0002");
-        createBahan("BAH0001", Satuan.KG);
-        createBahan("BAH0002", Satuan.LITER);
+        createBahan("BHN0001", Satuan.BUTIR);
+        createBahan("BHN0002", Satuan.BUNGKUS);
         savePemakaian("PMK9001", dapur, "MSK0001", StatusPemakaian.DIBATALKAN);
         SIMBG3.reply = request -> ok("dapurId=DPR0001".equals(request.query()) ? MAPPING : "[]");
-        SIMBG1.reply = request -> ok("[" + resep(jakartaToday(), "DISETUJUI") + "]");
+        SIMBG1.reply = request -> ok(request.path().equals("/api/menu/MSK0001")
+                ? detailMenu(jakartaToday(), "DISETUJUI")
+                : resep("BUTIR", 17, "BUNGKUS", 21));
 
-        String body = "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":40}";
+        String body = "{\"menuSiklusId\":\"MSK0001\",\"jumlahPorsi\":40,\"dapurId\":\"DPR0001\"}";
         mockMvc.perform(createRequest("ADMIN", null, body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.data[0].jumlahPorsi").value(40))
-                .andExpect(jsonPath("$.data[0].detail[0].jumlahKebutuhan").value(6.0))
-                .andExpect(jsonPath("$.data[0].detail[1].jumlahKebutuhan").value(8.0));
-        mockMvc.perform(createRequest("ADMIN", null, MENU_BODY).param("dapurId", "DPR0001"))
-                .andExpect(status().isConflict());
+                .andExpect(jsonPath("$.data[0].dapurId").value("DPR0001"))
+                .andExpect(jsonPath("$.data[0].detail[0].jumlahKebutuhan").value(7.0))
+                .andExpect(jsonPath("$.data[0].detail[1].jumlahKebutuhan").value(9.0));
+        mockMvc.perform(createRequest("ADMIN", null, body)).andExpect(status().isConflict());
         assertEquals(2, pemakaianBahanRepository.count());
         assertEquals(2, countDetails());
     }
@@ -293,6 +301,8 @@ class PemakaianBahanControllerIntegrationTests {
             mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", invalid))
                     .andExpect(status().isBadRequest());
         }
+        mockMvc.perform(createRequest("ADMIN", null, MENU_BODY).param("dapurId", "DPR0001"))
+                .andExpect(status().isBadRequest());
         assertTrue(SIMBG1.requests.isEmpty());
         assertTrue(SIMBG3.requests.isEmpty());
     }
@@ -303,12 +313,16 @@ class PemakaianBahanControllerIntegrationTests {
         createDapur("DPR0001");
         SIMBG1.reply = request -> new Reply(404, "[]", 0);
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isNotFound());
-        SIMBG1.reply = request -> ok(resep(today, "REVIEW"));
+        SIMBG1.reply = request -> ok(detailMenu(today, "REVIEW"));
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isConflict());
-        SIMBG1.reply = request -> ok(resep(today.minusDays(1), "DISETUJUI"));
+        SIMBG1.reply = request -> ok(detailMenu(today.minusDays(1), "DISETUJUI"));
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isBadRequest());
-        SIMBG1.reply = request -> ok(resep(today, "DISETUJUI"));
+        SIMBG1.reply = request -> ok(detailMenu(today, "DISETUJUI"));
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY)).andExpect(status().isConflict());
+        SIMBG1.reply = request -> new Reply(403, "null", 0);
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("Menu siklus berada di luar cakupan dapur petugas"));
         SIMBG1.reply = request -> new Reply(500, "[]", 0);
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY))
                 .andExpect(status().isServiceUnavailable())
@@ -317,6 +331,12 @@ class PemakaianBahanControllerIntegrationTests {
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.message").value("SIMBG1 tidak dapat dihubungi"));
+        SIMBG3.reply = request -> ok(MAPPING);
+        SIMBG1.reply = request -> request.path().equals("/api/menu/MSK0001")
+                ? ok(detailMenu(today, "Disetujui"))
+                : new Reply(200, "[]", 2_000);
+        mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY))
+                .andExpect(status().isServiceUnavailable());
         assertEquals(0, pemakaianBahanRepository.count());
         assertEquals(0, countDetails());
     }
@@ -425,14 +445,20 @@ class PemakaianBahanControllerIntegrationTests {
         return LocalDate.now(ZoneId.of("Asia/Jakarta"));
     }
 
-    private static String resep(LocalDate tanggal, String status) {
+    private static String detailMenu(LocalDate tanggal, String status) {
         return """
-                {"menuSiklusId":"MSK0001","resepId":"RSP0001","namaMenu":"Menu Produksi",
-                 "tanggal":"%s","sekolahId":"SKL0001","status":"%s",
-                 "targetPenerima":50,"targetPorsiResep":100,
-                 "bahan":[{"bahanBakuId":"BAH0001","jumlah":15,"satuan":"kg"},
-                          {"bahanBakuId":"BAH0002","jumlahPerPorsiResep":0.2,"satuan":"LITER"}]}
+                {"id":"MSK0001","resepNamaMenu":"Menu Produksi","tanggal":"%s","sekolahId":"SKL0001",
+                 "status":"%s","targetPenerima":50}
                 """.formatted(tanggal, status);
+    }
+
+    private static String resep(String satuanPertama, int jumlahPertama, String satuanKedua, int jumlahKedua) {
+        return """
+                {"id":"MSK0001","resepId":"RSP0001","namaMenu":"Menu Produksi",
+                 "targetPenerima":50,"targetPorsiResep":100,
+                 "bahan":[{"bahanBakuId":"BHN0001","jumlahUntukTargetPorsi":%d,"satuan":"%s"},
+                          {"bahanBakuId":"BHN0002","jumlahUntukTargetPorsi":%d,"satuan":"%s"}]}
+                """.formatted(jumlahPertama, satuanPertama, jumlahKedua, satuanKedua);
     }
 
     private void assertUnavailable(String service) throws Exception {

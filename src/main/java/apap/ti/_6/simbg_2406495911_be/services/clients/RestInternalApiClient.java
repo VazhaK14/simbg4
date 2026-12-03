@@ -11,4 +11,6 @@ public interface RestInternalApiClient {
     <T> List<T> get(Function<UriBuilder, URI> uri, Class<T> itemType);
 
     <T> Optional<T> getOne(Function<UriBuilder, URI> uri, Class<T> itemType);
+
+    <T> Optional<T> getOneWithBearer(Function<UriBuilder, URI> uri, Class<T> itemType, String token);
 }

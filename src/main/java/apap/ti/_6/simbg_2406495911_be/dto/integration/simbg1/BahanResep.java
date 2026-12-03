@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.dto.integration.simbg1;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import lombok.AllArgsConstructor;
@@ -18,6 +19,7 @@ public class BahanResep {
 
     private String bahanBakuId;
     private BigDecimal jumlahPerPorsiResep;
-    private BigDecimal jumlah;
+    @JsonAlias("jumlah")
+    private BigDecimal jumlahUntukTargetPorsi;
     private String satuan;
 }

@@ -18,6 +18,7 @@ import apap.ti._6.simbg_2406495911_be.repositories.PemakaianBahanRepository;
 
 import org.junit.jupiter.api.Test;
 
+import java.time.LocalDate;
 import java.util.Optional;
 
 class PemakaianBahanDraftServiceImplUnitTests {
@@ -34,7 +35,7 @@ class PemakaianBahanDraftServiceImplUnitTests {
         when(usage.existsByDapurIdAndMenuSiklusIdAndStatusNot("DPR0001", "MSK0001", StatusPemakaian.DIBATALKAN))
                 .thenReturn(true);
 
-        assertThrows(PemakaianConflictException.class, () -> service.create("DPR0001", menu, 10, "akun", "Uji"));
+        assertThrows(PemakaianConflictException.class, () -> service.create("DPR0001", menu, LocalDate.of(2026, 11, 24), 10, "akun", "Uji"));
         verify(usage, never()).insertDraft(any(), any());
         verifyNoInteractions(bahan, mapper);
     }

@@ -1,5 +1,6 @@
 package apap.ti._6.simbg_2406495911_be.services.clients;
 
+import apap.ti._6.simbg_2406495911_be.exceptions.ResourceAccessDeniedException;
 import apap.ti._6.simbg_2406495911_be.exceptions.ServiceUnavailableException;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
@@ -7,6 +8,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.ResolvableType;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.HttpClientErrorException;
@@ -34,7 +36,7 @@ public final class RestInternalApiClientImpl implements RestInternalApiClient {
     @Override
     public <T> List<T> get(Function<UriBuilder, URI> uri, Class<T> itemType) {
         try {
-            return exchange(uri, itemType);
+            return exchange(uri, itemType, "X-API-KEY", apiKey);
         } catch (RestClientException exception) {
             throw new ServiceUnavailableException(service, exception);
         }
@@ -43,20 +45,40 @@ public final class RestInternalApiClientImpl implements RestInternalApiClient {
     @Override
     public <T> Optional<T> getOne(Function<UriBuilder, URI> uri, Class<T> itemType) {
         try {
-            List<T> data = exchange(uri, itemType);
+            return exchangeOne(uri, itemType, "X-API-KEY", apiKey);
+        } catch (RestClientException exception) {
+            throw new ServiceUnavailableException(service, exception);
+        }
+    }
+
+    @Override
+    public <T> Optional<T> getOneWithBearer(
+            Function<UriBuilder, URI> uri, Class<T> itemType, String token) {
+        try {
+            return exchangeOne(uri, itemType, HttpHeaders.AUTHORIZATION, "Bearer " + token);
+        } catch (HttpClientErrorException.Forbidden exception) {
+            throw new ResourceAccessDeniedException();
+        } catch (RestClientException exception) {
+            throw new ServiceUnavailableException(service, exception);
+        }
+    }
+
+    private <T> Optional<T> exchangeOne(
+            Function<UriBuilder, URI> uri, Class<T> itemType, String header, String credential) {
+        try {
+            List<T> data = exchange(uri, itemType, header, credential);
             if (data.size() != 1) {
                 throw new ServiceUnavailableException(service);
             }
             return Optional.of(data.getFirst());
         } catch (HttpClientErrorException.NotFound exception) {
             return Optional.empty();
-        } catch (RestClientException exception) {
-            throw new ServiceUnavailableException(service, exception);
         }
     }
 
-    private <T> List<T> exchange(Function<UriBuilder, URI> uri, Class<T> itemType) {
-        if (!StringUtils.hasText(apiKey)) {
+    private <T> List<T> exchange(
+            Function<UriBuilder, URI> uri, Class<T> itemType, String header, String credential) {
+        if (!StringUtils.hasText(credential)) {
             throw new ServiceUnavailableException(service);
         }
         ParameterizedTypeReference<Response<T>> responseType =
@@ -67,7 +89,7 @@ public final class RestInternalApiClientImpl implements RestInternalApiClient {
                 restClient
                         .get()
                         .uri(uri)
-                        .header("X-API-KEY", apiKey)
+                        .header(header, credential)
                         .retrieve()
                         .toEntity(responseType);
         Response<T> body = response.getBody();

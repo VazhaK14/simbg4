@@ -21,6 +21,8 @@ import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
+import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +53,7 @@ public class PemakaianBahanDraftServiceImpl implements PemakaianBahanDraftServic
     public PemakaianBahanResponse create(
             String dapurId,
             KebutuhanBahanMenu menu,
+            LocalDate tanggalProduksi,
             int jumlahPorsi,
             String dibuatOleh,
             String namaPembuat) {
@@ -72,7 +75,7 @@ public class PemakaianBahanDraftServiceImpl implements PemakaianBahanDraftServic
                         .dapur(dapur)
                         .menuSiklusId(menu.getMenuSiklusId())
                         .namaMenu(menu.getNamaMenu())
-                        .tanggalProduksi(menu.getTanggal())
+                        .tanggalProduksi(tanggalProduksi)
                         .jumlahPorsi(jumlahPorsi)
                         .status(StatusPemakaian.DRAFT)
                         .dibuatOleh(dibuatOleh)
@@ -120,8 +123,8 @@ public class PemakaianBahanDraftServiceImpl implements PemakaianBahanDraftServic
     }
 
     private BigDecimal hitungJumlah(BahanResep bahan, BigDecimal porsi, BigDecimal targetResep) {
-        if (bahan.getJumlah() != null) {
-            return requirePositive(bahan.getJumlah())
+        if (bahan.getJumlahUntukTargetPorsi() != null) {
+            return requirePositive(bahan.getJumlahUntukTargetPorsi())
                     .multiply(porsi)
                     .divide(targetResep, MathContext.DECIMAL128);
         }
@@ -148,6 +151,9 @@ public class PemakaianBahanDraftServiceImpl implements PemakaianBahanDraftServic
 
     private DetailPemakaianBahan toDetail(
             PemakaianBahan pemakaian, BahanBaku bahan, BigDecimal kebutuhan) {
+        if (bahan.getSatuan() == Satuan.BUTIR || bahan.getSatuan() == Satuan.BUNGKUS) {
+            kebutuhan = kebutuhan.setScale(0, RoundingMode.CEILING);
+        }
         double jumlah = kebutuhan.doubleValue();
         if (!Double.isFinite(jumlah) || jumlah <= 0) {
             throw new ServiceUnavailableException("SIMBG1");

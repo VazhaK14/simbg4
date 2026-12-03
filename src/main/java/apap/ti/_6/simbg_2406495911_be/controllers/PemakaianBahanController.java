@@ -97,12 +97,11 @@ public class PemakaianBahanController {
     @PreAuthorize(PENCATATAN_ACCESS)
     @ResponseStatus(HttpStatus.CREATED)
     public BaseResponse<PemakaianBahanResponse> create(
-            @RequestParam(required = false) String dapurId,
             @Valid @RequestBody CreatePemakaianBahanRequest request) {
         return BaseResponse.<PemakaianBahanResponse>builder()
                 .status(HttpStatus.CREATED.value())
                 .message("Pemakaian Bahan Berhasil Dibuat")
-                .data(List.of(pemakaianBahanService.create(request, dapurId)))
+                .data(List.of(pemakaianBahanService.create(request)))
                 .build();
     }
 

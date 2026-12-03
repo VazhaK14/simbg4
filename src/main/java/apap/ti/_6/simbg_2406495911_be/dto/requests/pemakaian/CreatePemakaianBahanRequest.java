@@ -17,6 +17,8 @@ public class CreatePemakaianBahanRequest {
     @NotBlank(message = "Menu siklus wajib diisi")
     private String menuSiklusId;
 
+    private String dapurId;
+
     @Positive(message = "Jumlah porsi harus lebih dari 0")
     private Integer jumlahPorsi;
 }

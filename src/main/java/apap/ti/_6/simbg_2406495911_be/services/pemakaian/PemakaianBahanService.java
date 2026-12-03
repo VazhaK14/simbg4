@@ -18,7 +18,7 @@ public interface PemakaianBahanService {
 
     List<MenuSiklusTersediaResponse> findMenuSiklusTersedia(LocalDate tanggal, String dapurId);
 
-    PemakaianBahanResponse create(CreatePemakaianBahanRequest request, String dapurId);
+    PemakaianBahanResponse create(CreatePemakaianBahanRequest request);
 
     Page<PemakaianBahanSummaryResponse> findPage(StatusPemakaian status, LocalDate tanggalMulai, LocalDate tanggalSelesai, Pageable pageable);
 }

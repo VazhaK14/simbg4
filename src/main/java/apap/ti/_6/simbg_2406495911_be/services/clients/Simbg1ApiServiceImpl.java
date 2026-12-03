@@ -56,6 +56,12 @@ public class Simbg1ApiServiceImpl implements Simbg1ApiService {
     }
 
     @Override
+    public Optional<SiklusMenu> findMenuDetail(String menuSiklusId, String token) {
+        return client.getOneWithBearer(
+                uri -> uri.path("/menu/{id}").build(menuSiklusId), SiklusMenu.class, token);
+    }
+
+    @Override
     public Optional<KebutuhanBahanMenu> findKebutuhanBahan(String menuSiklusId) {
         return client.getOne(
                 uri -> uri.path("/internal/menu-siklus/{id}/kebutuhan-bahan").build(menuSiklusId),
