@@ -1150,7 +1150,6 @@ Dashboard **SIMBG 4 · Aplikasi** menampilkan metrik HTTP dan JVM dalam rentang 
 | Heap JVM terpakai | 128 MiB (13,04%) |
 | Non-heap JVM terpakai | 135 MiB (10,65%) |
 
-Dalam rentang pengamatan, penggunaan heap sempat mencapai 198 MiB sebelum turun ke 128 MiB. Panel **Errors** menampilkan `No data`, sehingga tingkat error untuk rentang tersebut belum dapat ditentukan dari panel itu.
 
 ### 6.2 Profiling Hardware
 
@@ -1166,7 +1165,6 @@ Dashboard **SIMBG 4 · EC2** menampilkan penggunaan CPU, memori, jaringan, dan d
 | Filesystem root | 35,6% terpakai dari 18 GiB |
 | Kapasitas swap | 0 B |
 
-Penggunaan CPU host pada tangkapan layar masih rendah. Untuk menilai apakah CPU atau memori membatasi performa API, cocokkan grafik host dan aplikasi dengan waktu kenaikan p95 saat uji beban.
 
 ### 6.3 Mengulang Pengamatan
 
