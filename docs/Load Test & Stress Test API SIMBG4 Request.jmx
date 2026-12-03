@@ -5,9 +5,11 @@
       <elementProp name="TestPlan.user_defined_variables" elementType="Arguments" guiclass="ArgumentsPanel" testclass="Arguments" testname="User Defined Variables">
         <collectionProp name="Arguments.arguments"/>
       </elementProp>
+      <boolProp name="TestPlan.functional_mode">false</boolProp>
+      <boolProp name="TestPlan.serialize_threadgroups">false</boolProp>
     </TestPlan>
     <hashTree>
-      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="API Persediaan Load Test" enabled="false">
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="API Persediaan Load Test">
         <intProp name="ThreadGroup.num_threads">10</intProp>
         <intProp name="ThreadGroup.ramp_time">10</intProp>
         <longProp name="ThreadGroup.duration">70</longProp>
@@ -38,7 +40,7 @@
             <collectionProp name="HeaderManager.headers">
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">Authorization</stringProp>
-                <stringProp name="Header.value">Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJVU1IwOTAxIiwicm9sZSI6IkFETUlOIiwibmFtYSI6IkFkbWluIiwidXNlcl9pZCI6IlVTUjA5MDEiLCJpc3MiOiJodHRwOi8vMTguMjA1LjEyNS4xNDEiLCJleHAiOjE3OTU5NTU0MzQsImlhdCI6MTc5NTk1MTgzNCwidXNlcm5hbWUiOiJhZG1pbiJ9.GJXFsAOMQpiRC9jINmD3hTVI-pPafGKtpmi0oaUU_jM</stringProp>
+                <stringProp name="Header.value">Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJVU1IwOTAxIiwicm9sZSI6IkFETUlOIiwibmFtYSI6IkFkbWluIiwidXNlcl9pZCI6IlVTUjA5MDEiLCJpc3MiOiJodHRwOi8vMTguMjA1LjEyNS4xNDEiLCJleHAiOjE3OTYyOTExNDYsImlhdCI6MTc5NjI4NzU0NiwidXNlcm5hbWUiOiJhZG1pbiJ9.aINgSSQ_1c4-vuxXdg5topSyaRMOg7HBjFwSAkLd-GY</stringProp>
               </elementProp>
             </collectionProp>
           </HeaderManager>
@@ -193,7 +195,7 @@
         </ResultCollector>
         <hashTree/>
       </hashTree>
-      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="API Persedian Stress Test">
+      <ThreadGroup guiclass="ThreadGroupGui" testclass="ThreadGroup" testname="API Persedian Stress Test" enabled="false">
         <intProp name="ThreadGroup.num_threads">100</intProp>
         <intProp name="ThreadGroup.ramp_time">100</intProp>
         <longProp name="ThreadGroup.duration">85</longProp>
@@ -207,7 +209,7 @@
         </elementProp>
       </ThreadGroup>
       <hashTree>
-        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Stress Test API Persediaan Request">
+        <HTTPSamplerProxy guiclass="HttpTestSampleGui" testclass="HTTPSamplerProxy" testname="Stress Test API Persediaan Request" enabled="true">
           <stringProp name="HTTPSampler.domain">32.196.217.131</stringProp>
           <stringProp name="HTTPSampler.port">80</stringProp>
           <stringProp name="HTTPSampler.path">/api/persediaan?page=1</stringProp>
@@ -220,7 +222,7 @@
           </elementProp>
         </HTTPSamplerProxy>
         <hashTree>
-          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP Header Manager">
+          <HeaderManager guiclass="HeaderPanel" testclass="HeaderManager" testname="HTTP Header Manager" enabled="true">
             <collectionProp name="HeaderManager.headers">
               <elementProp name="" elementType="Header">
                 <stringProp name="Header.name">Authorization</stringProp>
@@ -267,7 +269,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="SummaryReport" testclass="ResultCollector" testname="Summary Report">
+        <ResultCollector guiclass="SummaryReport" testclass="ResultCollector" testname="Summary Report" enabled="true">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>
@@ -304,7 +306,7 @@
           <stringProp name="filename"></stringProp>
         </ResultCollector>
         <hashTree/>
-        <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="Simple Data Writer">
+        <ResultCollector guiclass="SimpleDataWriter" testclass="ResultCollector" testname="Simple Data Writer" enabled="true">
           <boolProp name="ResultCollector.error_logging">false</boolProp>
           <objProp>
             <name>saveConfig</name>

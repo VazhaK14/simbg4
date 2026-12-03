@@ -236,6 +236,7 @@ Test menggunakan database H2 in-memory dengan mode kompatibilitas PostgreSQL. Se
 Laporan coverage JaCoCo dibuat otomatis setelah test di `build/reports/jacoco/test/html/index.html`.
 
 Hasil pengujian performa API tersedia di [Hasil Load Test dan Stress Test](#5-hasil-load-test-dan-stress-test).
+Penggunaan sumber daya aplikasi dan host EC2 dicatat di [Profiling](#6-profiling).
 
 ### 3.5 Menjalankan aplikasi
 
@@ -1129,3 +1130,52 @@ TZ=Asia/Jakarta jmeter -g docs/stress-test-result.jtl \
   -Jjmeter.reportgenerator.overall_granularity=10000 \
   -o docs/stress-test-latest-report
 ```
+
+## 6. Profiling
+
+Profiling SIMBG4 menggunakan dashboard Grafana untuk mengamati waktu respons HTTP, penggunaan memori JVM, dan penggunaan sumber daya host EC2. Prometheus mengambil metrik aplikasi yang disediakan Spring Boot Actuator dan Micrometer melalui `GET /api/actuator/prometheus`.
+
+### 6.1 Profiling Aplikasi
+
+Dashboard **SIMBG 4 · Aplikasi** menampilkan metrik HTTP dan JVM dalam rentang 15 menit.
+
+![Dashboard Grafana untuk profiling aplikasi SIMBG4](./images/profiling-appllication.jpg)
+
+| Metrik | Nilai terakhir pada dashboard |
+| --- | ---: |
+| Status scrape | `UP` |
+| Laju operasi HTTP | 0,200 operasi/detik |
+| Durasi HTTP rata-rata | 3,97 ms |
+| Durasi HTTP maksimum | 6,10 ms |
+| Heap JVM terpakai | 128 MiB (13,04%) |
+| Non-heap JVM terpakai | 135 MiB (10,65%) |
+
+Dalam rentang pengamatan, penggunaan heap sempat mencapai 198 MiB sebelum turun ke 128 MiB. Panel **Errors** menampilkan `No data`, sehingga tingkat error untuk rentang tersebut belum dapat ditentukan dari panel itu.
+
+### 6.2 Profiling Hardware
+
+Dashboard **SIMBG 4 · EC2** menampilkan penggunaan CPU, memori, jaringan, dan disk host dalam rentang 30 menit.
+
+![Dashboard Grafana untuk profiling host EC2 SIMBG4](./images/profiling-hardware.jpg)
+
+| Metrik | Nilai pada dashboard |
+| --- | ---: |
+| Status scrape | `UP` |
+| CPU | 1,7% terpakai dari 2 core |
+| RAM | 39,7% terpakai dari 4 GiB |
+| Filesystem root | 35,6% terpakai dari 18 GiB |
+| Kapasitas swap | 0 B |
+
+Penggunaan CPU host pada tangkapan layar masih rendah. Untuk menilai apakah CPU atau memori membatasi performa API, cocokkan grafik host dan aplikasi dengan waktu kenaikan p95 saat uji beban.
+
+### 6.3 Mengulang Pengamatan
+
+1. Jalankan backend sesuai [cara menjalankan repository](#3-cara-menjalankan-repository), lalu periksa endpoint metrik lokal.
+
+   ```bash
+   curl --fail --silent --show-error http://localhost:8084/api/actuator/prometheus
+   ```
+
+2. Pada [konfigurasi contoh Prometheus](./prometheus.yaml), sesuaikan target job `simbg4-app` dengan alamat backend yang dapat dijangkau dari Prometheus. Untuk backend dengan konfigurasi default, gunakan port `8084` dan ubah `metrics_path` menjadi `/api/actuator/prometheus`. Jika Prometheus dan backend berjalan langsung pada mesin yang sama, gunakan target `localhost:8084`.
+3. Di Grafana, pastikan status scrape aplikasi dan EC2 menunjukkan `UP`. Pilih rentang waktu yang sama di kedua dashboard, lalu amati kondisi awal sebelum menjalankan skenario JMeter untuk `GET /api/persediaan?page=1`. [Test plan JMeter](./docs/Load%20Test%20%26%20Stress%20Test%20API%20SIMBG4%20Request.jmx)
+4. Catat waktu mulai dan selesai pengujian. Bandingkan p95, throughput, dan error dari JMeter dengan grafik HTTP, heap JVM, CPU, dan RAM pada rentang waktu yang sama. Tangkapan layar di atas mendokumentasikan kondisi pada rentang waktu yang tampil di Grafana. Angka uji beban 29 November 2026 tersedia di [bagian 5](#5-hasil-load-test-dan-stress-test).
