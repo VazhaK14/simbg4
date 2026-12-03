@@ -3,7 +3,9 @@ package apap.ti._6.simbg_2406495911_be.services.clients;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import apap.ti._6.simbg_2406495911_be.dto.integration.simbg1.SiklusMenu;
 import apap.ti._6.simbg_2406495911_be.dto.integration.simbg3.DapurMbg3;
+import apap.ti._6.simbg_2406495911_be.enums.clients.StatusSiklusMenu;
 import apap.ti._6.simbg_2406495911_be.exceptions.ServiceUnavailableException;
 
 import org.junit.jupiter.api.Test;
@@ -32,6 +34,29 @@ class RestInternalApiClientImplUnitTests {
         List<DapurMbg3> response = client.get(uri -> uri.path("/api/internal/dapur").build(), DapurMbg3.class);
 
         assertEquals(List.of(new DapurMbg3("DPR0001", "Dapur Uji", "Depok")), response);
+        server.verify();
+    }
+
+    @Test
+    void decodesAllMenuStatusesRegardlessOfLetterCase() {
+        RestClient.Builder builder = RestClient.builder().baseUrl("http://simbg1.test");
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo(
+                        "http://simbg1.test/api/internal/menu-siklus"))
+                .andRespond(org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess(
+                        """
+                        {"status":200,"data":[{"status":"draft"},{"status":"Review"},
+                        {"status":"Disetujui"},{"status":"ditolak"},{"status":"DIBATALKAN"},
+                        {"status":"Kedaluwarsa"}]}
+                        """, MediaType.APPLICATION_JSON));
+        RestInternalApiClient client = new RestInternalApiClientImpl("SIMBG1", "key-uji", builder.build());
+
+        List<SiklusMenu> response =
+                client.get(uri -> uri.path("/api/internal/menu-siklus").build(), SiklusMenu.class);
+
+        assertEquals(List.of(StatusSiklusMenu.DRAFT, StatusSiklusMenu.REVIEW, StatusSiklusMenu.DISETUJUI,
+                        StatusSiklusMenu.DITOLAK, StatusSiklusMenu.DIBATALKAN, StatusSiklusMenu.KEDALUWARSA),
+                response.stream().map(SiklusMenu::getStatus).toList());
         server.verify();
     }
 
