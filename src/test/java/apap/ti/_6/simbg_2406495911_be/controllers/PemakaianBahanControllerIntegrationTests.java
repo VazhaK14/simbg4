@@ -114,8 +114,10 @@ class PemakaianBahanControllerIntegrationTests {
                  {"sekolahId":"SKL0002","namaSekolah":"SMP Agam","dapurId":"DPR0001"}]
                 """);
         SIMBG1.reply = request -> request.query().contains("SKL0001")
-                ? ok("[" + menu("MSK0001", "SKL0001") + "," + menu("MSK0002", "SKL0001") + "]")
-                : ok("[" + menu("MSK0003", "SKL0002") + "," + menu("MSK0004", "SKL0002") + "]");
+                ? ok("[" + menu("MSK0001", "SKL0001", "DISETUJUI") + ","
+                        + menu("MSK0002", "SKL0001", "Disetujui") + "]")
+                : ok("[" + menu("MSK0003", "SKL0002", "DISETUJUI") + ","
+                        + menu("MSK0004", "SKL0002", "DISETUJUI") + "]");
         Dapur selected = createDapur("DPR0001");
         Dapur another = createDapur("DPR0002");
         savePemakaian("PMK0001", selected, "MSK0001", StatusPemakaian.DRAFT);
@@ -204,7 +206,7 @@ class PemakaianBahanControllerIntegrationTests {
         SIMBG3.reply = request -> ok("[{\"sekolahId\":\"SKL0001\",\"namaSekolah\":\"SD Agam\"},"
                 + "{\"sekolahId\":\"SKL0002\",\"namaSekolah\":\"SMP Agam\"}]");
         SIMBG1.reply = request -> request.query().contains("SKL0001")
-                ? ok("[" + menu("MSK0001", "SKL0001") + "]")
+                ? ok("[" + menu("MSK0001", "SKL0001", "DISETUJUI") + "]")
                 : new Reply(500, "[]", 0);
         assertUnavailable("SIMBG1");
         SIMBG1.reply = request -> new Reply(200, "[]", 2_000);
@@ -218,7 +220,7 @@ class PemakaianBahanControllerIntegrationTests {
         createBahan("BAH0001", Satuan.KG);
         createBahan("BAH0002", Satuan.LITER);
         SIMBG3.reply = request -> ok(MAPPING);
-        SIMBG1.reply = request -> ok(resep(today, "DISETUJUI"));
+        SIMBG1.reply = request -> ok(resep(today, "Disetujui"));
 
         mockMvc.perform(createRequest("PETUGAS_SPPG", "DPR0001", MENU_BODY).param("dapurId", "DPR0002"))
                 .andExpect(status().isCreated())
@@ -471,11 +473,11 @@ class PemakaianBahanControllerIntegrationTests {
         return new Reply(200, data, 0);
     }
 
-    private static String menu(String id, String sekolahId) {
+    private static String menu(String id, String sekolahId, String status) {
         return """
                 {"menuSiklusId":"%s","resepId":"RSP0001","namaMenu":"Menu %s","tanggal":"%s",
-                "sekolahId":"%s","targetPenerima":350,"status":"DISETUJUI"}
-                """.formatted(id, id, TANGGAL, sekolahId);
+                "sekolahId":"%s","targetPenerima":350,"status":"%s"}
+                """.formatted(id, id, TANGGAL, sekolahId, status);
     }
 
     private record Request(String path, String query, String method, String apiKey, String authorization) {}

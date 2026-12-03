@@ -161,7 +161,7 @@ public class PemakaianBahanServiceImpl implements PemakaianBahanService {
         if (menu.getTanggal().isBefore(LocalDate.now(ZoneId.of("Asia/Jakarta")))) {
             throw new InvalidPemakaianRequestException("Tanggal menu sudah lewat");
         }
-        if (!StatusSiklusMenu.DISETUJUI.name().equals(menu.getStatus())) {
+        if (!StatusSiklusMenu.DISETUJUI.name().equalsIgnoreCase(menu.getStatus())) {
             throw new PemakaianConflictException("Menu siklus harus berstatus DISETUJUI");
         }
         if (!StringUtils.hasText(menu.getNamaMenu())
